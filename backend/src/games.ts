@@ -1,6 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { MC_GID, MC_IMAGE, MC_UID, toHostPath } from "./config.js";
+import { chownForServer } from "./files.js";
 import { containerEnv, imageTag } from "./minecraft.js";
 import { serverDir } from "./paths.js";
 import type { ServerConfig, ServerType } from "./store.js";
@@ -218,10 +219,15 @@ export async function writePumpkinConfig(dir: string, s: ServerConfig, listenPor
   ];
   await fsp.mkdir(dir, { recursive: true });
   await fsp.writeFile(file, lines.join("\n"), "utf8");
+  await chownForServer(dir);
+  await chownForServer(file);
+  await chownForServer(path.join(dir, "world"));
+  await fsp.chmod(dir, 0o775).catch(() => {});
 }
 
 export interface DockerContainerSpec {
   image: string;
+  user?: string;
   env: Record<string, string>;
   binds: string[];
   exposedPorts: Record<string, Record<string, never>>;
@@ -247,6 +253,7 @@ export function dockerSpec(s: ServerConfig): DockerContainerSpec {
     case "PUMPKIN":
       return {
         image: s.advanced.javaImageTag?.trim() ? `ghcr.io/pumpkin-mc/pumpkin:${s.advanced.javaImageTag.trim()}` : PUMPKIN_IMAGE,
+        user: `${MC_UID}:${MC_GID}`,
         env: { TZ: process.env.TZ ?? "UTC", ...extraEnv },
         binds: [`${hostDir}:/pumpkin`],
         exposedPorts: Object.fromEntries([["25565/tcp", {}], ...extraExposed]),
@@ -309,6 +316,11 @@ export function dockerSpec(s: ServerConfig): DockerContainerSpec {
         exposedPorts: Object.fromEntries([["34197/udp", {}], ...extraExposed]),
         portBindings: Object.fromEntries([["34197/udp", [{ HostPort: String(s.port) }]], ...extraBindings]),
         stopTimeout: 60,
+        prepare: async () => {
+          await fsp.mkdir(dir, { recursive: true });
+          // factoriotools/factorio runs as UID 845 inside the container.
+          await fsp.chmod(dir, 0o777).catch(() => {});
+        },
       };
 
     case "PALWORLD":

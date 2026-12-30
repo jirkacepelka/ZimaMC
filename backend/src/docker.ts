@@ -106,6 +106,7 @@ export class DockerManager implements Runtime {
     const c = await this.docker.createContainer({
       name: containerName(s.id),
       Image: spec.image,
+      ...(spec.user ? { User: spec.user } : {}),
       Env: Object.entries(spec.env).map(([k, v]) => `${k}=${v}`),
       Labels: { "zimamc.server": s.id, "zimamc.name": s.name, "zimamc.type": s.type },
       ExposedPorts: spec.exposedPorts,
