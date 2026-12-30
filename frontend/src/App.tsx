@@ -114,13 +114,14 @@ export default function App() {
           <div className="nav-brand">
             <Link to="/" className="logo">
               <span className="logo-mark" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
                   <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
                   <path d="M4 7.5L12 12L20 7.5M12 12V21" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
                 </svg>
               </span>
               ZimaMC
             </Link>
+            {system?.version && <span className="nav-version">v{system.version}</span>}
           </div>
 
           <nav className="tabs">
@@ -207,14 +208,16 @@ export default function App() {
         </aside>
 
         <div className="shell-main">
-          <div className="grass" aria-hidden="true" />
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/new" element={<NewServer />} />
-            <Route path="/servers/:id/*" element={<ServerPage />} />
-            <Route path="/settings" element={<GlobalSettings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <div className="shell-canvas">
+            <div className="grass" aria-hidden="true" />
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/new" element={<NewServer />} />
+              <Route path="/servers/:id/*" element={<ServerPage />} />
+              <Route path="/settings" element={<GlobalSettings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
         </div>
       </div>
     </AppContext.Provider>

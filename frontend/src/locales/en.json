@@ -161,20 +161,20 @@
   },
   "themes": {
     "zimaos": {
-      "name": "ZimaOS Native",
-      "text": "Authentic ZimaOS sidebar, CPU/RAM rings, and Light/Dark mode."
+      "name": "Zinc (Default)",
+      "text": "Crisp shadcn/ui Zinc inset dashboard with Light & Dark mode."
     },
     "minecraft": {
       "name": "Minecraft Classic",
       "text": "The original blocky dark theme with grass strip."
     },
     "nordic": {
-      "name": "Nordic Paper",
-      "text": "Clean warm-paper editorial light theme with crisp contrast."
+      "name": "Rose & Stone",
+      "text": "Warm editorial stone light theme with rose accents."
     },
     "obsidian": {
-      "name": "Obsidian Industrial",
-      "text": "Matte monochrome dark theme with hardware-orange accents."
+      "name": "Noir & Orange",
+      "text": "Pure black dark theme with vivid orange highlights."
     }
   },
   "colorSchemes": {

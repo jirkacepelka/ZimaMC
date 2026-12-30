@@ -163,20 +163,20 @@
   },
   "themes": {
     "zimaos": {
-      "name": "ZimaOS Nativní",
-      "text": "Vzhled ZimaOS s postranním panelem, kruhy CPU/RAM a světlým/tmavým režimem."
+      "name": "Zinc (Výchozí)",
+      "text": "Čistý shadcn/ui Zinc inset dashboard se světlým i tmavým režimem."
     },
     "minecraft": {
       "name": "Minecraft Klasika",
       "text": "Původní kostičkovaný tmavý motiv s travnatým pruhem."
     },
     "nordic": {
-      "name": "Nordic Paper",
-      "text": "Čistý světlý papírový motiv s vysokým kontrastem a jemným členěním."
+      "name": "Rose & Stone",
+      "text": "Teplý světlý stone motiv s výrazným růžovo-karmínovým akcentem."
     },
     "obsidian": {
-      "name": "Obsidian Industrial",
-      "text": "Matná monochromatická černá s technickým oranžovým akcentem."
+      "name": "Noir & Orange",
+      "text": "Čistě černý motiv s výrazným oranžovým akcentem."
     }
   },
   "colorSchemes": {

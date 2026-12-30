@@ -1,10 +1,10 @@
 import type { ColorSchemePref, ThemeId } from "./api";
 
 export const THEMES: { id: ThemeId; supportsLight: boolean; preview: { bg: string; sidebar: string; panel: string; accent: string } }[] = [
-  { id: "zimaos", supportsLight: true, preview: { bg: "#0F1012", sidebar: "#15171B", panel: "#1B1D22", accent: "#0066FF" } },
+  { id: "zimaos", supportsLight: true, preview: { bg: "#0C0C0F", sidebar: "#09090B", panel: "#18181B", accent: "#FAFAFA" } },
   { id: "minecraft", supportsLight: false, preview: { bg: "#121212", sidebar: "#000000", panel: "#1E1E1F", accent: "#52A535" } },
-  { id: "nordic", supportsLight: false, preview: { bg: "#F6F5F2", sidebar: "#EFECE6", panel: "#FFFFFF", accent: "#1D4ED8" } },
-  { id: "obsidian", supportsLight: false, preview: { bg: "#0A0A0A", sidebar: "#0F0F0F", panel: "#141414", accent: "#FF5500" } },
+  { id: "nordic", supportsLight: false, preview: { bg: "#FFFFFF", sidebar: "#F5F5F4", panel: "#F5F5F4", accent: "#E11D48" } },
+  { id: "obsidian", supportsLight: false, preview: { bg: "#09090B", sidebar: "#000000", panel: "#18181B", accent: "#F97316" } },
 ];
 
 const THEME_KEY = "zimamc-theme";
@@ -32,15 +32,10 @@ export function getStoredColorScheme(): ColorSchemePref {
 
 export function applyTheme(theme: ThemeId, colorScheme: ColorSchemePref = getStoredColorScheme()) {
   document.documentElement.dataset.theme = theme;
+  const resolvedScheme = theme === "zimaos" ? colorScheme : theme === "nordic" ? "light" : "dark";
+  document.documentElement.dataset.scheme = resolvedScheme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-  const metaVal =
-    theme === "zimaos"
-      ? colorScheme === "system"
-        ? "light dark"
-        : colorScheme
-      : theme === "nordic"
-        ? "light"
-        : "dark";
+  const metaVal = resolvedScheme === "system" ? "light dark" : resolvedScheme;
   if (meta) meta.content = metaVal;
   try {
     localStorage.setItem(THEME_KEY, theme);
