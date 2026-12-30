@@ -1,22 +1,28 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { formatMB, get, post, type Server, type ServerType } from "../api";
+import { formatMB, get, post, type GameId, type Server, type ServerType } from "../api";
 import { ChunkyPlanner } from "../components/ChunkyPlanner";
 import { StoragePicker, useStorage } from "../components/StoragePicker";
+import {
+  ACCENTS,
+  GAMES,
+  GameIcon,
+  isJavaMinecraft,
+  isMinecraft,
+  isRustMinecraft,
+  minMemoryForType,
+  overheadForType,
+  sizesForType,
+  supportsModrinth,
+} from "../games";
 import { Expert, useApp, useErrorText, useToast } from "../ui";
 
-const SIZES = {
-  small: { memoryMB: 2048 },
-  medium: { memoryMB: 4096 },
-  large: { memoryMB: 8192 },
-} as const;
-type Size = keyof typeof SIZES;
+type Size = "small" | "medium" | "large";
+type McKind = "plugins" | "rust" | "vanilla" | "mods";
 
-/** "Mods" is one simple choice; Fabric vs Forge is picked in a second row. */
-type Kind = "plugins" | "vanilla" | "mods";
-const kindToType = (k: Kind, loader: "FABRIC" | "FORGE", pluginServer: "PAPER" | "FOLIA"): ServerType =>
-  k === "plugins" ? pluginServer : k === "vanilla" ? "VANILLA" : loader;
+const mcKindToType = (k: McKind, loader: "FABRIC" | "FORGE", pluginServer: "PAPER" | "FOLIA"): ServerType =>
+  k === "plugins" ? pluginServer : k === "rust" ? "PUMPKIN" : k === "vanilla" ? "VANILLA" : loader;
 
 export default function NewServer() {
   const { t } = useTranslation();
@@ -26,17 +32,33 @@ export default function NewServer() {
   const { system, advanced } = useApp();
 
   const [step, setStep] = useState(1);
+  const [game, setGame] = useState<GameId>("minecraft");
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<Kind>("plugins");
+  const [note, setNote] = useState("");
+  const [accent, setAccent] = useState("");
+
+  // Minecraft options
+  const [mcKind, setMcKind] = useState<McKind>("plugins");
   const [loader, setLoader] = useState<"FABRIC" | "FORGE">("FABRIC");
   const [pluginServer, setPluginServer] = useState<"PAPER" | "FOLIA">("PAPER");
   const [versions, setVersions] = useState<string[] | null>(null);
   const [versionError, setVersionError] = useState("");
   const [version, setVersion] = useState("");
+
+  // Other game options
+  const [worldName, setWorldName] = useState("");
+  const [serverPass, setServerPass] = useState("");
+  const [adminPass, setAdminPass] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
+  const [crossplay, setCrossplay] = useState(true);
+  const [bepinex, setBepinex] = useState(false);
+  const [worldSize, setWorldSize] = useState(2);
+
+  // Size & storage
   const [size, setSize] = useState<Size>("small");
-  const [memoryMB, setMemoryMB] = useState<number>(SIZES.small.memoryMB);
+  const [memoryMB, setMemoryMB] = useState<number>(2048);
   const [cpus, setCpus] = useState(2);
-  const [players, setPlayers] = useState("");
+  const [players, setPlayers] = useState("10");
   const [storageInfo] = useStorage();
   const [storage, setStorage] = useState("");
   const [chunky, setChunky] = useState<boolean | null>(null);
@@ -46,16 +68,41 @@ export default function NewServer() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const type = kindToType(kind, loader, pluginServer);
+  const type: ServerType =
+    game === "minecraft"
+      ? mcKindToType(mcKind, loader, pluginServer)
+      : (GAMES.find((g) => g.id === game)?.defaultType ?? "VALHEIM");
+
+  const sizes = sizesForType(type);
+  const minMem = minMemoryForType(type);
   const limits = system?.settings.limits;
-  const maxMem = limits?.memoryMB ? limits.memoryMB - 512 : (system?.host.memoryMB ?? 16384);
+  const maxMem = limits?.memoryMB ? Math.max(minMem, limits.memoryMB - 256) : (system?.host.memoryMB ?? 16384);
   const maxCpu = limits?.cpus || system?.host.cpus || 4;
-  const overhead = (m: number) => m + Math.max(512, Math.round(m * 0.25));
   const playersOk = Number(players) >= 1 && Number(players) <= 500;
-  // Limits of running servers may add up to more than the budget; just say so.
-  const overBudget = Boolean(limits?.memoryMB) && overhead(memoryMB) + (system?.usage.reserved.memoryMB ?? 0) > (limits?.memoryMB ?? 0);
+  const overBudget =
+    Boolean(limits?.memoryMB) &&
+    overheadForType(type, memoryMB) + (system?.usage.reserved.memoryMB ?? 0) > (limits?.memoryMB ?? 0);
+
+  const worldStep = supportsModrinth(type);
+  const showStorage = Boolean(storageInfo && (storageInfo.locations.length > 1 || advanced || storageInfo.mountHint));
+  const needsDocker = system?.runtime === "native" && !isMinecraft(type);
+
+  // Adjust default memory & players whenever game/engine changes
+  useEffect(() => {
+    const nextSizes = sizesForType(type);
+    setSize("small");
+    setMemoryMB(Math.min(nextSizes.small, maxMem));
+    const g = GAMES.find((x) => x.id === game);
+    if (g) setPlayers(String(g.defaultPlayers));
+  }, [type, game, maxMem]);
 
   useEffect(() => {
+    if (!isMinecraft(type)) {
+      setVersions(["latest"]);
+      setVersion("latest");
+      setVersionError("");
+      return;
+    }
     setVersions(null);
     setVersionError("");
     get<{ versions: string[] }>(`/api/versions/${type}`)
@@ -69,19 +116,38 @@ export default function NewServer() {
   useEffect(() => setCpus(Math.min(2, maxCpu)), [maxCpu]);
 
   const where = storage || storageInfo?.locations[0]?.path || "";
-  // Measure this machine quietly in the background, so the Chunky estimate is ready by the last step.
   useEffect(() => {
-    post("/api/benchmark", { storage: where }).catch(() => {});
-  }, [where]);
-
-  // Plugin and mod servers get a last step offering Chunky.
-  const worldStep = kind !== "vanilla";
-  const showStorage = Boolean(storageInfo && (storageInfo.locations.length > 1 || advanced || storageInfo.mountHint));
+    if (worldStep) post("/api/benchmark", { storage: where }).catch(() => {});
+  }, [where, worldStep]);
 
   const pickSize = (s: Size) => {
     setSize(s);
-    setMemoryMB(Math.min(SIZES[s].memoryMB, maxMem));
+    setMemoryMB(Math.min(sizes[s], maxMem));
   };
+
+  const buildGameOptions = () => {
+    const safeWorld = (worldName || name).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 24) || "world";
+    switch (type) {
+      case "VALHEIM":
+        return {
+          worldName: safeWorld,
+          password: serverPass.trim().length >= 5 ? serverPass.trim() : "valheim",
+          public: isPublic,
+          crossplay,
+          bepinex,
+        };
+      case "FACTORIO":
+        return { saveName: safeWorld, public: isPublic };
+      case "PALWORLD":
+        return { password: serverPass.trim(), adminPassword: adminPass.trim() || "admin", community: isPublic };
+      case "TERRARIA":
+        return { worldName: safeWorld, worldSize, password: serverPass.trim() };
+      default:
+        return undefined;
+    }
+  };
+
+  const valheimPassBad = type === "VALHEIM" && serverPass.trim().length > 0 && serverPass.trim().length < 5;
 
   const create = async () => {
     setBusy(true);
@@ -90,8 +156,10 @@ export default function NewServer() {
       type Problem = { error: string; params: Record<string, unknown> };
       const r = await post<{ server: Server; startError?: Problem; pregenError?: Problem }>("/api/servers", {
         name,
+        note: note.trim() || undefined,
+        accent: accent || undefined,
         type,
-        version: version || versions?.[0],
+        version: version || versions?.[0] || "latest",
         size,
         maxPlayers: Number(players),
         memoryMB,
@@ -99,11 +167,17 @@ export default function NewServer() {
         port: port ? Number(port) : undefined,
         storage: storage || undefined,
         backup: { everyHours: backups ? 24 : 0 },
+        gameOptions: buildGameOptions(),
         pregen: worldStep && chunky && radius ? { radius } : undefined,
       });
-      if (r.pregenError) toast(t("chunky.installFailed", { reason: t(`errors.${r.pregenError.error}`, { ...r.pregenError.params, defaultValue: r.pregenError.error }) }), true);
-      if (r.startError) toast(t("newServer.createdNotStarted", { reason: t(`errors.${r.startError.error}`, r.startError.params) }), true);
-      else toast(t("newServer.created"));
+      if (r.pregenError) {
+        toast(t("chunky.installFailed", { reason: t(`errors.${r.pregenError.error}`, { ...r.pregenError.params, defaultValue: r.pregenError.error }) }), true);
+      }
+      if (r.startError) {
+        toast(t("newServer.createdNotStarted", { reason: t(`errors.${r.startError.error}`, r.startError.params) }), true);
+      } else {
+        toast(t("newServer.created"));
+      }
       nav(`/servers/${r.server.id}/console`);
     } catch (e) {
       setError(errorText(e));
@@ -112,11 +186,18 @@ export default function NewServer() {
     }
   };
 
+  const stepLabels = [
+    t("newServer.stepGame"),
+    t("newServer.stepDetails"),
+    t("newServer.stepSize"),
+    ...(worldStep ? [t("newServer.stepWorld")] : []),
+  ];
+
   return (
     <main className="narrow">
       <h1>{t("newServer.title")}</h1>
       <div className="steps">
-        {[t("newServer.stepName"), t("newServer.stepGame"), t("newServer.stepSize"), ...(worldStep ? [t("newServer.stepWorld")] : [])].map((label, i) => (
+        {stepLabels.map((label, i) => (
           <span key={label} className={`step${step === i + 1 ? " cur" : step > i + 1 ? " done" : ""}`}>
             {i + 1} · {label}
           </span>
@@ -124,81 +205,256 @@ export default function NewServer() {
       </div>
 
       {step === 1 && (
-        <form
-          className="panel stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) setStep(2);
-          }}
-        >
-          <h2>{t("newServer.nameTitle")}</h2>
-          <label className="field">
-            {t("newServer.nameLabel")}
-            <input id="new-name" autoFocus maxLength={40} value={name} placeholder={t("newServer.namePlaceholder")} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <div className="row">
-            <div className="spacer" />
-            <button className="btn big" disabled={!name.trim()}>
-              {t("common.next")}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {step === 2 && (
         <div className="panel stack">
-          <h2>{t("newServer.gameTitle")}</h2>
+          <h2>{t("newServer.pickGameTitle")}</h2>
+          <p className="muted">{t("newServer.pickGameHint")}</p>
           <div className="choices">
-            {(["plugins", "vanilla", "mods"] as Kind[]).map((k) => (
-              <button key={k} type="button" className="choice" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                <b>{t(`newServer.kind.${k}.name`)}</b>
-                <small>{t(`newServer.kind.${k}.text`)}</small>
+            {GAMES.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className="choice"
+                aria-pressed={game === g.id}
+                onClick={() => setGame(g.id)}
+              >
+                <b>
+                  <GameIcon game={g.id} size={24} />
+                  {t(`games.${g.id}.name`)}
+                </b>
+                <small>{t(`games.${g.id}.text`)}</small>
+                <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                  {g.nativeReady ? (
+                    <span className="badge native">{t("newServer.badgeAll")}</span>
+                  ) : (
+                    <span className="badge docker">Docker / ZimaOS</span>
+                  )}
+                  <span className="badge">{g.protocol.toUpperCase()} {g.defaultPort}</span>
+                </div>
               </button>
             ))}
           </div>
-          {kind === "plugins" && (
-            <div className="choices">
-              {(["PAPER", "FOLIA"] as const).map((l) => (
-                <button key={l} type="button" className="choice" aria-pressed={pluginServer === l} onClick={() => setPluginServer(l)}>
-                  <b>{t(`types.${l}.name`)}</b>
-                  <small>{t(`types.${l}.text`)}</small>
-                </button>
-              ))}
-            </div>
-          )}
-          {kind === "mods" && (
-            <div className="choices">
-              {(["FABRIC", "FORGE"] as const).map((l) => (
-                <button key={l} type="button" className="choice" aria-pressed={loader === l} onClick={() => setLoader(l)}>
-                  <b>{t(`types.${l}.name`)}</b>
-                  <small>{t(`types.${l}.text`)}</small>
-                </button>
-              ))}
-            </div>
-          )}
-          <label className="field">
-            {t("newServer.version")}
-            <select id="new-version" value={version} onChange={(e) => setVersion(e.target.value)} disabled={!versions}>
-              <option value="">{versions?.[0] ? t("newServer.latest", { version: versions[0] }) : t("common.loading")}</option>
-              {versions?.slice(1, 60).map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          {versionError && <p className="error-text">{versionError}</p>}
-          <p className="hint">{t("newServer.versionHint")}</p>
+          {needsDocker && <div className="notice warn">{t("newServer.dockerOnlyHint")}</div>}
           <div className="row">
-            <button className="btn stone" onClick={() => setStep(1)}>
-              {t("common.back")}
-            </button>
             <div className="spacer" />
-            <button className="btn big" onClick={() => setStep(3)}>
+            <button className="btn big" onClick={() => setStep(2)}>
               {t("common.next")}
             </button>
           </div>
         </div>
+      )}
+
+      {step === 2 && (
+        <form
+          className="panel stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim() && !valheimPassBad) setStep(3);
+          }}
+        >
+          <h2>{t("newServer.detailsTitle", { game: t(`games.${game}.name`) })}</h2>
+          <div className="grid2">
+            <label className="field">
+              {t("newServer.nameLabel")}
+              <input
+                id="new-name"
+                autoFocus
+                maxLength={40}
+                value={name}
+                placeholder={t(`games.${game}.placeholder`)}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              {t("newServer.noteLabel")}
+              <input
+                id="new-note"
+                maxLength={80}
+                value={note}
+                placeholder={t("newServer.notePlaceholder")}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="field">
+            {t("newServer.accentLabel")}
+            <div className="accent-picker">
+              <button
+                type="button"
+                className="accent-dot none"
+                aria-pressed={accent === ""}
+                title={t("newServer.accentNone")}
+                onClick={() => setAccent("")}
+              >
+                ×
+              </button>
+              {ACCENTS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="accent-dot"
+                  style={{ background: a.color }}
+                  aria-pressed={accent === a.id}
+                  aria-label={a.id}
+                  onClick={() => setAccent(a.id)}
+                >
+                  {accent === a.id ? "✓" : ""}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {game === "minecraft" && (
+            <>
+              <div className="field">
+                {t("newServer.gameTitle")}
+                <div className="choices">
+                  {(["plugins", "rust", "vanilla", "mods"] as McKind[]).map((k) => (
+                    <button key={k} type="button" className="choice" aria-pressed={mcKind === k} onClick={() => setMcKind(k)}>
+                      <b>
+                        {t(`newServer.kind.${k}.name`)}
+                        {k === "rust" && <span className="badge rust">⚡ Rust</span>}
+                      </b>
+                      <small>{t(`newServer.kind.${k}.text`)}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {mcKind === "plugins" && (
+                <div className="choices">
+                  {(["PAPER", "FOLIA"] as const).map((l) => (
+                    <button key={l} type="button" className="choice" aria-pressed={pluginServer === l} onClick={() => setPluginServer(l)}>
+                      <b>{t(`types.${l}.name`)}</b>
+                      <small>{t(`types.${l}.text`)}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {mcKind === "mods" && (
+                <div className="choices">
+                  {(["FABRIC", "FORGE"] as const).map((l) => (
+                    <button key={l} type="button" className="choice" aria-pressed={loader === l} onClick={() => setLoader(l)}>
+                      <b>{t(`types.${l}.name`)}</b>
+                      <small>{t(`types.${l}.text`)}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {isRustMinecraft(type) && (
+                <div className="notice ok">{t("newServer.pumpkinInfo")}</div>
+              )}
+
+              <label className="field">
+                {t("newServer.version")}
+                <select id="new-version" value={version} onChange={(e) => setVersion(e.target.value)} disabled={!versions}>
+                  <option value="">{versions?.[0] ? t("newServer.latest", { version: versions[0] }) : t("common.loading")}</option>
+                  {versions?.slice(1, 60).map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {versionError && <p className="error-text">{versionError}</p>}
+              {isJavaMinecraft(type) && <p className="hint">{t("newServer.versionHint")}</p>}
+            </>
+          )}
+
+          {type === "VALHEIM" && (
+            <div className="stack">
+              <div className="grid2">
+                <label className="field">
+                  {t("gameOpts.worldName")}
+                  <input value={worldName} placeholder="Midgard" onChange={(e) => setWorldName(e.target.value)} />
+                </label>
+                <label className="field">
+                  {t("gameOpts.valheimPassword")}
+                  <input value={serverPass} placeholder="valheim" onChange={(e) => setServerPass(e.target.value)} />
+                  <span className="hint">{t("gameOpts.valheimPasswordHint")}</span>
+                </label>
+              </div>
+              {valheimPassBad && <p className="error-text">{t("gameOpts.valheimPasswordShort")}</p>}
+              <label className="check">
+                <input type="checkbox" checked={crossplay} onChange={(e) => setCrossplay(e.target.checked)} />
+                {t("gameOpts.valheimCrossplay")}
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+                {t("gameOpts.serverPublic")}
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={bepinex} onChange={(e) => setBepinex(e.target.checked)} />
+                {t("gameOpts.valheimBepinex")}
+              </label>
+            </div>
+          )}
+
+          {type === "FACTORIO" && (
+            <div className="grid2">
+              <label className="field">
+                {t("gameOpts.saveName")}
+                <input value={worldName} placeholder="factory" onChange={(e) => setWorldName(e.target.value)} />
+              </label>
+              <label className="check" style={{ alignSelf: "end", paddingBottom: 10 }}>
+                <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+                {t("gameOpts.serverPublic")}
+              </label>
+            </div>
+          )}
+
+          {type === "PALWORLD" && (
+            <div className="stack">
+              <div className="grid2">
+                <label className="field">
+                  {t("gameOpts.serverPassword")}
+                  <input value={serverPass} placeholder={t("gameOpts.optional")} onChange={(e) => setServerPass(e.target.value)} />
+                </label>
+                <label className="field">
+                  {t("gameOpts.adminPassword")}
+                  <input value={adminPass} placeholder="admin" onChange={(e) => setAdminPass(e.target.value)} />
+                </label>
+              </div>
+              <label className="check">
+                <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+                {t("gameOpts.serverPublic")}
+              </label>
+            </div>
+          )}
+
+          {type === "TERRARIA" && (
+            <div className="grid2">
+              <label className="field">
+                {t("gameOpts.worldName")}
+                <input value={worldName} placeholder="TerrariaWorld" onChange={(e) => setWorldName(e.target.value)} />
+              </label>
+              <label className="field">
+                {t("gameOpts.worldSize")}
+                <select value={worldSize} onChange={(e) => setWorldSize(Number(e.target.value))}>
+                  <option value={1}>{t("newServer.size.small")}</option>
+                  <option value={2}>{t("newServer.size.medium")}</option>
+                  <option value={3}>{t("newServer.size.large")}</option>
+                </select>
+              </label>
+              <label className="field">
+                {t("gameOpts.serverPassword")}
+                <input value={serverPass} placeholder={t("gameOpts.optional")} onChange={(e) => setServerPass(e.target.value)} />
+              </label>
+            </div>
+          )}
+
+          <div className="row">
+            <button type="button" className="btn stone" onClick={() => setStep(1)}>
+              {t("common.back")}
+            </button>
+            <div className="spacer" />
+            <button type="submit" className="btn big" disabled={!name.trim() || valheimPassBad}>
+              {t("common.next")}
+            </button>
+          </div>
+        </form>
       )}
 
       {step === 3 && (
@@ -222,15 +478,22 @@ export default function NewServer() {
           <div className="field">
             {t("newServer.sizeLabel")}
             <div className="choices">
-              {(Object.keys(SIZES) as Size[]).map((s) => (
-                <button key={s} type="button" className="choice" aria-pressed={size === s} onClick={() => pickSize(s)} disabled={overhead(SIZES[s].memoryMB) > (limits?.memoryMB || Infinity)}>
+              {(["small", "medium", "large"] as Size[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="choice"
+                  aria-pressed={size === s}
+                  onClick={() => pickSize(s)}
+                  disabled={overheadForType(type, sizes[s]) > (limits?.memoryMB || Infinity)}
+                >
                   <b>{t(`newServer.size.${s}`)}</b>
-                  <small>{t("newServer.memoryOf", { mem: formatMB(SIZES[s].memoryMB) })}</small>
+                  <small>{t("newServer.memoryOf", { mem: formatMB(sizes[s]) })}</small>
                 </button>
               ))}
             </div>
           </div>
-          {kind === "mods" && <p className="hint">{t("newServer.modsMemoryHint")}</p>}
+          {game === "minecraft" && mcKind === "mods" && <p className="hint">{t("newServer.modsMemoryHint")}</p>}
           {showStorage && storageInfo && (
             <div className="field">
               {t("storage.where")}
@@ -257,7 +520,15 @@ export default function NewServer() {
                 {t("server.memory")} <span className="spacer" />
                 <span className="num">{formatMB(memoryMB)}</span>
               </span>
-              <input id="new-mem" type="range" min={1024} max={Math.max(1024, maxMem)} step={512} value={memoryMB} onChange={(e) => setMemoryMB(Number(e.target.value))} />
+              <input
+                id="new-mem"
+                type="range"
+                min={minMem}
+                max={Math.max(minMem, maxMem)}
+                step={256}
+                value={memoryMB}
+                onChange={(e) => setMemoryMB(Number(e.target.value))}
+              />
             </label>
             <label className="field">
               <span className="row">
@@ -272,13 +543,15 @@ export default function NewServer() {
             </label>
           </Expert>
           {overBudget && <p className="hint">{t("newServer.overBudget", { limit: formatMB(limits?.memoryMB ?? 0) })}</p>}
-          <p className="hint">
-            {t("newServer.eulaPrefix")}{" "}
-            <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">
-              {t("newServer.eula")}
-            </a>
-            .
-          </p>
+          {isMinecraft(type) && (
+            <p className="hint">
+              {t("newServer.eulaPrefix")}{" "}
+              <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">
+                {t("newServer.eula")}
+              </a>
+              .
+            </p>
+          )}
           {error && <p className="error-text">{error}</p>}
           <div className="row">
             <button className="btn stone" onClick={() => setStep(2)}>

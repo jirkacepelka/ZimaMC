@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { formatMB } from "../../api";
+import { gameOf, isMinecraft, isRustMinecraft } from "../../games";
 import { CopyAddress, Meter } from "../../ui";
 import { PregenPanel } from "../../components/PregenPanel";
 import type { ServerTabProps } from "../ServerPage";
@@ -8,8 +9,15 @@ import type { ServerTabProps } from "../ServerPage";
 export default function Overview({ server: s }: ServerTabProps) {
   const { t } = useTranslation();
   const a = s.address;
+  const game = s.game ?? gameOf(s.type);
+  const mc = isMinecraft(s.type);
+
   return (
     <div className="stack">
+      {isRustMinecraft(s.type) && (
+        <div className="notice ok">{t("overview.pumpkinBadge")}</div>
+      )}
+
       <div className="panel stack">
         <h2>{t("overview.joinTitle")}</h2>
         {a.domain && (
@@ -36,6 +44,7 @@ export default function Overview({ server: s }: ServerTabProps) {
             <CopyAddress value={a.lan} />
           </div>
         )}
+        {!mc && <p className="hint">{t(`games.${game}.joinHint`)}</p>}
         {!a.domain && !a.tunnel && (
           <p className="hint">
             {t("overview.friendsHint")} <Link to={`/servers/${s.id}/domain`}>{t("overview.setupFriends")}</Link>
@@ -79,31 +88,37 @@ export default function Overview({ server: s }: ServerTabProps) {
         </div>
       </div>
 
-      <div className="panel stack">
-        <h2>{t("overview.playersTitle", { online: s.players.online, max: s.properties.maxPlayers })}</h2>
-        {s.players.names.length ? (
-          <div className="chips">
-            {s.players.names.map((n) => (
-              <span key={n} className="chip" style={{ paddingRight: 10 }}>
-                {n}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="muted">{t("overview.noPlayers")}</p>
-        )}
-      </div>
+      {mc && (
+        <div className="panel stack">
+          <h2>{t("overview.playersTitle", { online: s.players.online, max: s.properties.maxPlayers })}</h2>
+          {s.players.names.length ? (
+            <div className="chips">
+              {s.players.names.map((n) => (
+                <span key={n} className="chip" style={{ paddingRight: 10 }}>
+                  {n}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">{t("overview.noPlayers")}</p>
+          )}
+        </div>
+      )}
 
-      <PregenPanel server={s} />
+      {mc && <PregenPanel server={s} />}
 
       <div className="panel">
         <dl className="kv">
+          <dt>{t("server.game")}</dt>
+          <dd>{t(`games.${game}.name`)}</dd>
           <dt>{t("server.type")}</dt>
           <dd>
-            {t(`types.${s.type}.name`)} {s.version}
+            {t(`types.${s.type}.name`)} {s.version !== "latest" ? s.version : ""}
           </dd>
           <dt>{t("server.port")}</dt>
-          <dd>{s.port}</dd>
+          <dd>
+            {s.port} ({(s.protocol ?? "tcp").toUpperCase()})
+          </dd>
           <dt>{t("server.memory")}</dt>
           <dd>{formatMB(s.memoryMB)}</dd>
           <dt>{t("server.cpu")}</dt>

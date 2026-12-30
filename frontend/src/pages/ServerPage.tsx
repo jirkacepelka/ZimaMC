@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { ApiError, get, post, type Server } from "../api";
+import { GameIcon, gameOf, isJavaMinecraft, isRustMinecraft, supportsModrinth } from "../games";
 import { StatusPill, useAction, useApp, usePoll } from "../ui";
 import { isUp } from "./Dashboard";
 import Backups from "./server/Backups";
@@ -39,12 +40,14 @@ export default function ServerPage() {
   if (gone) return <Navigate to="/" replace />;
   if (!server) return <main />;
 
-  const hasContent = server.type !== "VANILLA";
+  const game = server.game ?? gameOf(server.type);
+  const hasContent = supportsModrinth(server.type);
+  const hasPlayers = isJavaMinecraft(server.type);
   const tabs: [string, string, boolean][] = [
     ["", t("tabs.overview"), true],
     ["console", t("tabs.console"), true],
     ["plugins", server.type === "PAPER" || server.type === "FOLIA" ? t("tabs.plugins") : t("tabs.mods"), hasContent],
-    ["players", t("tabs.players"), true],
+    ["players", t("tabs.players"), hasPlayers],
     ["domain", t("tabs.domain"), true],
     ["backups", t("tabs.backups"), true],
     ["files", t("tabs.files"), true],
@@ -55,30 +58,47 @@ export default function ServerPage() {
 
   return (
     <main>
-      <div className="row">
-        <h1 style={{ minWidth: 0, overflowWrap: "anywhere" }}>{server.name}</h1>
-        <StatusPill status={server.status} progress={server.downloadProgress} />
-        <div className="spacer" />
-        {up ? (
-          <>
-            <button className="btn stone" disabled={busy || server.status !== "online"} onClick={() => run(() => post(`/api/servers/${id}/restart`)).then(reload)}>
-              {t("server.restart")}
-            </button>
-            <button className="btn danger" disabled={busy || server.status === "stopping"} onClick={() => run(() => post(`/api/servers/${id}/stop`)).then(reload)}>
-              {t("server.stop")}
-            </button>
-            {advanced && server.status === "stopping" && (
-              <button className="btn danger" onClick={() => run(() => post(`/api/servers/${id}/kill`)).then(reload)}>
-                {t("server.kill")}
+      <div className="stack-sm">
+        <Link to="/" className="breadcrumb">
+          ← {t("nav.servers")}
+        </Link>
+        <div className="row">
+          <GameIcon game={game} type={server.type} size={34} />
+          <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
+            <div className="row" style={{ gap: 10 }}>
+              <h1 style={{ minWidth: 0, overflowWrap: "anywhere" }}>{server.name}</h1>
+              <StatusPill status={server.status} progress={server.downloadProgress} />
+              {isRustMinecraft(server.type) && <span className="badge rust">⚡ Rust</span>}
+            </div>
+            <p className="hint">
+              {t(`games.${game}.name`)} · {t(`types.${server.type}.name`)}
+              {server.version && server.version !== "latest" ? ` ${server.version}` : ""}
+              {server.note ? ` · ${server.note}` : ""}
+            </p>
+          </div>
+          <div className="spacer" />
+          {up ? (
+            <>
+              <button className="btn stone" disabled={busy || server.status !== "online"} onClick={() => run(() => post(`/api/servers/${id}/restart`)).then(reload)}>
+                {t("server.restart")}
               </button>
-            )}
-          </>
-        ) : (
-          <button className="btn" disabled={busy} onClick={() => run(() => post(`/api/servers/${id}/start`)).then(reload)}>
-            {t("server.start")}
-          </button>
-        )}
+              <button className="btn danger" disabled={busy || server.status === "stopping"} onClick={() => run(() => post(`/api/servers/${id}/stop`)).then(reload)}>
+                {t("server.stop")}
+              </button>
+              {advanced && server.status === "stopping" && (
+                <button className="btn danger" onClick={() => run(() => post(`/api/servers/${id}/kill`)).then(reload)}>
+                  {t("server.kill")}
+                </button>
+              )}
+            </>
+          ) : (
+            <button className="btn" disabled={busy} onClick={() => run(() => post(`/api/servers/${id}/start`)).then(reload)}>
+              {t("server.start")}
+            </button>
+          )}
+        </div>
       </div>
+
       {server.problem && (server.status === "crashed" || server.status === "offline") ? (
         <div className="notice error">
           {t(`problems.${server.problem.code}`, { ...server.problem.params, defaultValue: t("server.crashed") })}{" "}
@@ -94,6 +114,7 @@ export default function ServerPage() {
           </button>
         </div>
       )}
+
       <div className="split">
         <nav className="side" aria-label={t("tabs.label")}>
           {tabs
@@ -108,8 +129,8 @@ export default function ServerPage() {
           <Routes>
             <Route index element={<Overview {...props} />} />
             <Route path="console" element={<Console {...props} />} />
-            <Route path="plugins" element={<Plugins {...props} />} />
-            <Route path="players" element={<Players {...props} />} />
+            {hasContent && <Route path="plugins" element={<Plugins {...props} />} />}
+            {hasPlayers && <Route path="players" element={<Players {...props} />} />}
             <Route path="domain" element={<Domain {...props} />} />
             <Route path="backups" element={<Backups {...props} />} />
             <Route path="files" element={<Files {...props} />} />

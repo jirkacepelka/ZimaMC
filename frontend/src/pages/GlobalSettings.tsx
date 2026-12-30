@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatMB, post, put } from "../api";
+import { formatMB, post, put, type ColorSchemePref, type ThemeId } from "../api";
 import { LimitsEditor } from "../components/LimitsEditor";
 import { BackupsStoragePanel } from "../components/StoragePanel";
+import { applyTheme, getStoredColorScheme, getStoredTheme, THEMES } from "../theme";
 import { Expert, useAction, useApp } from "../ui";
 
 export default function GlobalSettings() {
   const { t } = useTranslation();
   const { system, reloadSystem } = useApp();
   const [run, busy] = useAction();
+  const [theme, setTheme] = useState<ThemeId>(() => system?.settings.theme ?? getStoredTheme());
+  const [colorScheme, setColorScheme] = useState<ColorSchemePref>(() => system?.settings.colorScheme ?? getStoredColorScheme());
   const [limits, setLimits] = useState(system?.settings.limits ?? { memoryMB: 0, cpus: 0 });
   const [upnp, setUpnp] = useState(system?.settings.network.upnp ?? true);
   const [lanIp, setLanIp] = useState(system?.settings.network.lanIp ?? "");
@@ -17,16 +20,79 @@ export default function GlobalSettings() {
   const [pwError, setPwError] = useState("");
 
   useEffect(() => {
-    if (system) setLimits(system.settings.limits);
+    if (system) {
+      setLimits(system.settings.limits);
+      if (system.settings.theme) setTheme(system.settings.theme);
+      if (system.settings.colorScheme) setColorScheme(system.settings.colorScheme);
+    }
     // Only on first load; later polls must not overwrite what the user is editing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Boolean(system)]);
 
   if (!system) return <main />;
 
+  const selectTheme = async (next: ThemeId) => {
+    setTheme(next);
+    applyTheme(next, colorScheme);
+    await put("/api/settings", { theme: next }).catch(() => {});
+    await reloadSystem().catch(() => {});
+  };
+
+  const selectScheme = async (next: ColorSchemePref) => {
+    setColorScheme(next);
+    applyTheme(theme, next);
+    await put("/api/settings", { colorScheme: next }).catch(() => {});
+    await reloadSystem().catch(() => {});
+  };
+
   return (
     <main className="narrow">
       <h1>{t("global.title")}</h1>
+
+      <div className="panel stack">
+        <h2>{t("global.appearanceTitle")}</h2>
+        <p className="muted">{t("global.appearanceText")}</p>
+        <div className="theme-grid">
+          {THEMES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="theme-card"
+              aria-pressed={theme === item.id}
+              onClick={() => void selectTheme(item.id)}
+            >
+              <div className="theme-swatch" style={{ background: item.preview.bg }}>
+                <div className="theme-swatch-bar" style={{ background: item.preview.panel, border: `1px solid ${item.preview.accent}` }} />
+                <div className="theme-swatch-dot" style={{ background: item.preview.accent }} />
+              </div>
+              <div className="stack-sm" style={{ gap: 2 }}>
+                <strong>{t(`themes.${item.id}.name`)}</strong>
+                <span className="hint">{t(`themes.${item.id}.text`)}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {theme === "zimaos" && (
+          <div className="stack-sm">
+            <span style={{ fontWeight: 600, fontSize: 14 }}>{t("global.colorSchemeLabel")}</span>
+            <div className="choices">
+              {(["system", "light", "dark"] as ColorSchemePref[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className="choice"
+                  aria-pressed={colorScheme === mode}
+                  onClick={() => void selectScheme(mode)}
+                >
+                  <b>{t(`colorSchemes.${mode}.name`)}</b>
+                  <small>{t(`colorSchemes.${mode}.text`)}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="panel stack">
         <h2>{t("global.limitsTitle")}</h2>

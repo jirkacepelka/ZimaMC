@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Runtime } from "./runtime.js";
 import { chownForServer, serverDir } from "./files.js";
 import { fetchJson } from "./http.js";
+import { isMinecraft, metaFor } from "./games.js";
 import { isValidPlayerName, parsePlayerList } from "./minecraft.js";
 import { ping } from "./ping.js";
 import { HttpError, type ServerConfig } from "./store.js";
@@ -59,6 +60,7 @@ export class Players {
    * doesn't write to the server log (RCON logs every connection).
    */
   async quickOnline(s: ServerConfig) {
+    if (!isMinecraft(s.type)) return { online: 0, max: s.properties.maxPlayers, names: [] as string[] };
     try {
       const r = await ping("127.0.0.1", s.port);
       return { online: r.online, max: r.max || s.properties.maxPlayers, names: r.names };
@@ -69,6 +71,7 @@ export class Players {
 
   /** Exact list of online players (via the "list" command). Used when the Players page opens. */
   async online(s: ServerConfig) {
+    if (!metaFor(s.type).supportsRcon) return this.quickOnline(s);
     if (!(await this.runtime.isRunning(s.id))) return { online: 0, max: s.properties.maxPlayers, names: [] as string[] };
     try {
       return parsePlayerList(await this.runtime.rcon(s.id, "list")) ?? { online: 0, max: s.properties.maxPlayers, names: [] };

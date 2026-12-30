@@ -1,3 +1,18 @@
+## ZimaMC 0.12.0
+
+**New ZimaOS Native Design & Multiple Themes**
+- **ZimaOS Native (default)**: Sleek frosted-glass interface matching ZimaOS with automatic Light, Dark, and System color modes.
+- **3 additional themes** in Settings → Appearance: **Minecraft Classic** (original blocky theme with grass strip), **Nordic Frost**, and **Obsidian Pro**.
+- **Clearer dashboard hierarchy**: Custom SVG game icons, engine & Rust badges, optional server notes and color accent tags, plus search and game/status filters so anyone can tell servers apart at a glance.
+
+**Rust Minecraft Server (Pumpkin)**
+- Added **Pumpkin (`Pumpkin-MC/Pumpkin`)** as a first-class Minecraft server option — boots in milliseconds, uses ~100 MB RAM, and scales across all CPU cores without JVM GC pauses.
+- Works both in **Docker (ZimaOS)** via `ghcr.io/pumpkin-mc/pumpkin:latest` and **natively on Windows/Linux** without Java.
+
+**Multi-Game Support**
+- Added one-click dedicated server support for **Valheim** (UDP port span, Crossplay, BepInEx mods, world & password setup), **Factorio**, **Palworld**, and **Terraria (TShock)** on Docker / ZimaOS.
+- Automatic game-aware port allocation, UDP/TCP UPnP forwarding, tailored RAM presets, and contextual server tabs.
+
 ## ZimaMC 0.11.1
 
 **Fixed (Windows)**

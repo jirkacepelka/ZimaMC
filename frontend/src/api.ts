@@ -1,4 +1,7 @@
-export type ServerType = "PAPER" | "FOLIA" | "VANILLA" | "FABRIC" | "FORGE";
+export type ServerType = "PAPER" | "FOLIA" | "PUMPKIN" | "VANILLA" | "FABRIC" | "FORGE" | "VALHEIM" | "FACTORIO" | "PALWORLD" | "TERRARIA";
+export type GameId = "minecraft" | "valheim" | "factorio" | "palworld" | "terraria";
+export type ThemeId = "zimaos" | "minecraft" | "nordic" | "obsidian";
+export type ColorSchemePref = "system" | "light" | "dark";
 export type ServerStatus = "offline" | "downloading" | "starting" | "online" | "stopping" | "crashed";
 
 export interface Properties {
@@ -72,6 +75,12 @@ export interface Server {
   storagePath: string;
   move: { state: "copying" | "done" | "failed"; copied: number; total: number; error?: string } | null;
   pregen?: { radius: number; state: "pending" | "running" | "done" | "failed"; error?: string; paused?: boolean };
+  game?: GameId;
+  protocol?: "tcp" | "udp";
+  supportsNative?: boolean;
+  note?: string;
+  accent?: string;
+  gameOptions?: Record<string, string | number | boolean>;
 }
 
 export interface SystemInfo {
@@ -84,6 +93,8 @@ export interface SystemInfo {
   suggestedLimits: { memoryMB: number; cpus: number };
   settings: {
     language: string;
+    theme?: ThemeId;
+    colorScheme?: ColorSchemePref;
     showAdvanced: boolean;
     limits: { memoryMB: number; cpus: number };
     network: { lanIp?: string; publicIp?: string; upnp: boolean };

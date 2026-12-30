@@ -2,8 +2,9 @@
 // Usage: npm run check-locales -w frontend
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const dir = path.join(path.dirname(new URL(import.meta.url).pathname), "../src/locales");
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/locales");
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
 function keys(obj, prefix = "") {

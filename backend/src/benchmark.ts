@@ -69,7 +69,18 @@ export async function diskBenchmark(dir: string, mb = 32): Promise<number> {
  * roughly 100–250 chunks/s on 4–8 cores for Paper 1.21.
  */
 export const REF_SCORE = 9_000_000;
-const PER_CORE: Record<ServerType, number> = { PAPER: 30, FOLIA: 34, FABRIC: 14, FORGE: 12, VANILLA: 12 };
+const PER_CORE: Record<ServerType, number> = {
+  PAPER: 30,
+  FOLIA: 34,
+  PUMPKIN: 60,
+  FABRIC: 14,
+  FORGE: 12,
+  VANILLA: 12,
+  VALHEIM: 12,
+  FACTORIO: 12,
+  PALWORLD: 12,
+  TERRARIA: 12,
+};
 
 /** A fully generated 1.18+ region (1024 chunks) is 10–12 MB, plus entities and points of interest. */
 export const BYTES_PER_CHUNK = 12 * 1024;

@@ -72,6 +72,7 @@
     "crashed": "Spadl"
   },
   "server": {
+    "game": "Hra",
     "players": "Hráči",
     "type": "Typ",
     "memory": "Paměť",
@@ -95,6 +96,10 @@
       "name": "Folia",
       "text": "Paper pro velké servery: využije všechna jádra procesoru. Podporuje ji jen část pluginů."
     },
+    "PUMPKIN": {
+      "name": "Pumpkin (Rust)",
+      "text": "Ultrarychlý Rust Minecraft server: startuje v milisekundách, ~100 MB RAM, nativní multithreading."
+    },
     "VANILLA": {
       "name": "Vanilla",
       "text": "Oficiální server od Mojangu."
@@ -106,7 +111,101 @@
     "FORGE": {
       "name": "Forge",
       "text": "Klasika pro velké modpacky."
+    },
+    "VALHEIM": {
+      "name": "Valheim Dedicated",
+      "text": "Oficiální Valheim server s volitelným Crossplay a podporou modů BepInEx."
+    },
+    "FACTORIO": {
+      "name": "Factorio Headless",
+      "text": "Úsporný dedikovaný server pro Factorio na UDP 34197."
+    },
+    "PALWORLD": {
+      "name": "Palworld Dedicated",
+      "text": "Vícevláknový Palworld survival server na UDP 8211."
+    },
+    "TERRARIA": {
+      "name": "Terraria (TShock)",
+      "text": "Klasický Terraria server se správou TShock na TCP 7777."
     }
+  },
+  "games": {
+    "minecraft": {
+      "name": "Minecraft",
+      "text": "Java Edition: Paper, Folia, Vanilla, Fabric, Forge, nebo ultrarychlý Pumpkin (Rust).",
+      "placeholder": "Survival s kamarády",
+      "joinHint": "Tuhle adresu zadej v Minecraftu v části Hra pro více hráčů."
+    },
+    "valheim": {
+      "name": "Valheim",
+      "text": "Vikingský co-op survival. Podporuje Crossplay i mody přes BepInEx.",
+      "placeholder": "Midgard s kamarády",
+      "joinHint": "Ve Valheimu klikni na Join Game → Add Server, zadej tuhle adresu (UDP) a heslo serveru."
+    },
+    "factorio": {
+      "name": "Factorio",
+      "text": "Společné stavění a automatizace továren. Velmi nízká spotřeba RAM.",
+      "placeholder": "Mega továrna",
+      "joinHint": "Ve Factoriu jdi do Hra pro více hráčů → Připojit se na adresu a vlož tuhle adresu (UDP)."
+    },
+    "palworld": {
+      "name": "Palworld",
+      "text": "Co-op survival v otevřeném světě. Potřebuje alespoň 6 GB RAM.",
+      "placeholder": "Ostrov Palů",
+      "joinHint": "V Palworldu zvol Join Multiplayer Game a zadej tuhle adresu dole (UDP)."
+    },
+    "terraria": {
+      "name": "Terraria",
+      "text": "2D sandbox dobrodružství. Běží plynule i na úsporném hardwaru.",
+      "placeholder": "Terraria svět",
+      "joinHint": "V Terrarii otevři Multiplayer → Join via IP a zadej adresu a port (TCP)."
+    }
+  },
+  "themes": {
+    "zimaos": {
+      "name": "ZimaOS Nativní",
+      "text": "Čistý moderní vzhled ladící se ZimaOS (světlý i tmavý režim)."
+    },
+    "minecraft": {
+      "name": "Minecraft Klasika",
+      "text": "Původní kostičkovaný tmavý motiv s travnatým pruhem."
+    },
+    "nordic": {
+      "name": "Nordic Frost",
+      "text": "Chladný severský motiv v břidlicových a ledově modrých tónech."
+    },
+    "obsidian": {
+      "name": "Obsidian Pro",
+      "text": "Kontrastní OLED černá se smaragdovými detaily."
+    }
+  },
+  "colorSchemes": {
+    "system": {
+      "name": "Podle systému",
+      "text": "Přizpůsobí se světlému/tmavému režimu tvého zařízení."
+    },
+    "light": {
+      "name": "Světlý",
+      "text": "Vždy používat světlý vzhled ZimaOS."
+    },
+    "dark": {
+      "name": "Tmavý",
+      "text": "Vždy používat tmavý vzhled ZimaOS."
+    }
+  },
+  "gameOpts": {
+    "worldName": "Název světa",
+    "saveName": "Název uložení (save)",
+    "valheimPassword": "Heslo serveru",
+    "valheimPasswordHint": "Valheim vyžaduje alespoň 5 znaků.",
+    "valheimPasswordShort": "Heslo pro Valheim musí mít alespoň 5 znaků.",
+    "valheimCrossplay": "Povolit Crossplay (PC + Xbox)",
+    "valheimBepinex": "Zapnout BepInEx (podpora modů)",
+    "serverPublic": "Zobrazit server veřejně v seznamu ve hře",
+    "serverPassword": "Heslo pro připojení",
+    "adminPassword": "Heslo administrátora",
+    "worldSize": "Velikost světa",
+    "optional": "Volitelné"
   },
   "dashboard": {
     "title": "Moje servery",
@@ -119,22 +218,42 @@
     "disk": "Využité místo na disku",
     "diskHint": "Světy, pluginy a zálohy.",
     "emptyTitle": "Zatím tu nejsou žádné servery",
-    "emptyText": "Vytvoř svůj první Minecraft server. Zabere to asi minutu.",
-    "createFirst": "Vytvořit první server"
+    "emptyText": "Vytvoř svůj první herní server (Minecraft, Valheim, Factorio, Palworld nebo Terraria). Zabere to asi minutu.",
+    "createFirst": "Vytvořit první server",
+    "searchPlaceholder": "Hledat podle názvu, poznámky nebo hry…",
+    "filterAll": "Vše",
+    "filterRunning": "Běžící",
+    "noMatches": "Žádný server neodpovídá filtru.",
+    "clearFilters": "Zobrazit všechny servery"
   },
   "newServer": {
     "title": "Vytvořit server",
     "stepName": "Název",
     "stepGame": "Hra",
+    "stepDetails": "Nastavení",
     "stepSize": "Velikost",
+    "pickGameTitle": "Jakou hru chceš spustit?",
+    "pickGameHint": "Vyber hru níže. ZimaMC automaticky nastaví správné porty, doporučenou paměť i spouštění.",
+    "badgeAll": "Nativně + Docker",
+    "dockerOnlyHint": "Běžíš v nativním režimu Windows bez Dockeru. Server si můžeš nastavit už teď, ke spuštění ale bude potřeba Docker Desktop nebo ZimaOS.",
+    "detailsTitle": "Nastavení serveru {{game}}",
+    "noteLabel": "Krátká poznámka (volitelné)",
+    "notePlaceholder": "např. Rodinný survival, Test modů…",
+    "accentLabel": "Barevný štítek karty (snadnější rozlišení serverů)",
+    "accentNone": "Bez barvy",
     "nameTitle": "Jak se bude jmenovat?",
     "nameLabel": "Název serveru",
     "namePlaceholder": "Survival s kamarády",
-    "gameTitle": "Co chceš hrát?",
+    "gameTitle": "Jaký typ Minecraft serveru?",
+    "pumpkinInfo": "⚡ Pumpkin je napsaný v Rustu místo Javy: startuje v milisekundách, spotřebuje kolem 100 MB RAM a plynule využívá všechna jádra CPU. Ideální pro super úsporný Vanilla survival (pozor: klasické Java/Spigot pluginy zatím nepodporuje).",
     "kind": {
       "plugins": {
         "name": "Pluginy",
         "text": "Paper nebo Folia: pluginy přidáš jedním kliknutím. Paper je nejlepší volba pro většinu lidí."
+      },
+      "rust": {
+        "name": "Pumpkin (Rust)",
+        "text": "Extra úsporný Rust server: až 10× méně RAM, bleskový start, plný multithreading."
       },
       "vanilla": {
         "name": "Vanilla",
@@ -189,6 +308,7 @@
     "settings": "Nastavení"
   },
   "overview": {
+    "pumpkinBadge": "⚡ Běží na Pumpkin (Rust) — nativní strojový kód bez režie Javy a bez GC záseků.",
     "joinTitle": "Jak se připojit",
     "domain": "Tvoje doména",
     "tunnel": "Adresa tunelu",
@@ -503,6 +623,9 @@
   },
   "global": {
     "title": "Nastavení",
+    "appearanceTitle": "Vzhled a motivy",
+    "appearanceText": "Vyber si design rozhraní. ZimaOS Nativní ladí se ZimaOS a umí světlý i tmavý režim.",
+    "colorSchemeLabel": "Barevný režim (ZimaOS Nativní)",
     "limitsTitle": "Limit výkonu",
     "limitsText": "Kolik z tohoto počítače smí všechny Minecraft servery využít dohromady.",
     "reservedNow": "Běžícím serverům je teď dohromady povoleno {{mem}}.",
@@ -589,7 +712,8 @@
     "version_unavailable": "Verze {{version}} se pro tenhle typ serveru nedá stáhnout. Vyber jinou v Nastavení.",
     "forge_install_failed": "Instalace Forge selhala. Podrobnosti najdeš v konzoli.",
     "java_start_failed": "Javu se nepodařilo spustit. Zkus server spustit znovu.",
-    "java_download_failed": "Javu se nepodařilo stáhnout. Zkontroluj připojení k internetu."
+    "java_download_failed": "Javu se nepodařilo stáhnout. Zkontroluj připojení k internetu.",
+    "docker_required_for_game": "Hra {{game}} vyžaduje ke spuštění Docker (ZimaOS nebo Docker Desktop na Windows)."
   },
   "details": {
     "about": "Popis",

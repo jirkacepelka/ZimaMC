@@ -1,8 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="zimaos">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var t = localStorage.getItem("zimamc-theme") || "zimaos";
+        document.documentElement.dataset.theme = t;
+        var cs = localStorage.getItem("zimamc-color-scheme");
+        document.querySelector('meta[name="color-scheme"]').content = t === "zimaos" ? (cs === "light" || cs === "dark" ? cs : "light dark") : "dark";
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/icon.svg" />
     <title>ZimaMC</title>
   </head>
