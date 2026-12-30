@@ -97,7 +97,7 @@
       "text": "Paper pro velké servery: využije všechna jádra procesoru. Podporuje ji jen část pluginů."
     },
     "PUMPKIN": {
-      "name": "Pumpkin (Rust)",
+      "name": "Pumpkin",
       "text": "Ultrarychlý Rust Minecraft server: startuje v milisekundách, ~100 MB RAM, nativní multithreading."
     },
     "VANILLA": {
@@ -113,19 +113,19 @@
       "text": "Klasika pro velké modpacky."
     },
     "VALHEIM": {
-      "name": "Valheim Dedicated",
+      "name": "Dedicated",
       "text": "Oficiální Valheim server s volitelným Crossplay a podporou modů BepInEx."
     },
     "FACTORIO": {
-      "name": "Factorio Headless",
+      "name": "Headless",
       "text": "Úsporný dedikovaný server pro Factorio na UDP 34197."
     },
     "PALWORLD": {
-      "name": "Palworld Dedicated",
+      "name": "Dedicated",
       "text": "Vícevláknový Palworld survival server na UDP 8211."
     },
     "TERRARIA": {
-      "name": "Terraria (TShock)",
+      "name": "TShock",
       "text": "Klasický Terraria server se správou TShock na TCP 7777."
     }
   },
@@ -164,19 +164,19 @@
   "themes": {
     "zimaos": {
       "name": "ZimaOS Nativní",
-      "text": "Čistý moderní vzhled ladící se ZimaOS (světlý i tmavý režim)."
+      "text": "Vzhled ZimaOS s postranním panelem, kruhy CPU/RAM a světlým/tmavým režimem."
     },
     "minecraft": {
       "name": "Minecraft Klasika",
       "text": "Původní kostičkovaný tmavý motiv s travnatým pruhem."
     },
     "nordic": {
-      "name": "Nordic Frost",
-      "text": "Chladný severský motiv v břidlicových a ledově modrých tónech."
+      "name": "Nordic Paper",
+      "text": "Čistý světlý papírový motiv s vysokým kontrastem a jemným členěním."
     },
     "obsidian": {
-      "name": "Obsidian Pro",
-      "text": "Kontrastní OLED černá se smaragdovými detaily."
+      "name": "Obsidian Industrial",
+      "text": "Matná monochromatická černá s technickým oranžovým akcentem."
     }
   },
   "colorSchemes": {
@@ -209,6 +209,7 @@
   },
   "dashboard": {
     "title": "Moje servery",
+    "systemStatus": "Stav systému",
     "running": "Běží {{running}} z {{total}}",
     "create": "Vytvořit server",
     "memory": "Využitá paměť",

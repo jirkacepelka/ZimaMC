@@ -16,13 +16,17 @@ export const GAMES: {
 ];
 
 export const ACCENTS = [
-  { id: "blue", color: "#2F81F7" },
-  { id: "emerald", color: "#10B981" },
-  { id: "amber", color: "#F59E0B" },
-  { id: "rose", color: "#F43F5E" },
-  { id: "violet", color: "#8B5CF6" },
-  { id: "cyan", color: "#06B6D4" },
+  { id: "blue", color: "#0066FF" },
+  { id: "emerald", color: "#16A34A" },
+  { id: "amber", color: "#D97706" },
+  { id: "rose", color: "#E11D48" },
+  { id: "violet", color: "#7C3AED" },
+  { id: "cyan", color: "#0891B2" },
 ] as const;
+
+export function accentColor(id?: string) {
+  return ACCENTS.find((a) => a.id === id)?.color;
+}
 
 export function gameOf(type: ServerType): GameId {
   switch (type) {
@@ -90,57 +94,66 @@ export function overheadForType(type: ServerType, memoryMB: number) {
   }
 }
 
-export function GameIcon({ game, type, size = 22 }: { game?: GameId; type?: ServerType; size?: number }) {
+/** Crisp ZimaOS-style squircle app icon for each game & engine. */
+export function GameIcon({ game, type, size = 36 }: { game?: GameId; type?: ServerType; size?: number }) {
   const g = game ?? (type ? gameOf(type) : "minecraft");
+  const r = Math.round(size * 0.24);
   if (type === "PUMPKIN") {
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="4" y="6" width="16" height="14" rx="5" fill="#F97316" />
-        <path d="M12 6C12 4.2 13 3 14.5 2.5" stroke="#4ADE80" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M13 9.5L9.5 14H12.5L11 17.5L14.5 13H11.5L13 9.5Z" fill="#FFF7ED" />
+      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+        <rect width="40" height="40" rx={r} fill="#EA580C" />
+        <rect x="9" y="13" width="22" height="17" rx="6" fill="#FFF7ED" fillOpacity="0.95" />
+        <path d="M20 13C20 10.5 21.4 9 23.5 8.5" stroke="#BBF7D0" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M21.5 16.5L16.5 22.5H20.3L18.5 27L23.5 21H19.7L21.5 16.5Z" fill="#EA580C" />
       </svg>
     );
   }
   switch (g) {
     case "valheim":
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 2.5L19.5 5.8V12.2C19.5 16.7 16.3 20.1 12 21.5C7.7 20.1 4.5 16.7 4.5 12.2V5.8L12 2.5Z" fill="#0EA5E9" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.8" />
-          <path d="M8.5 8.5L12 16.5L15.5 8.5" stroke="#E0F2FE" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+          <rect width="40" height="40" rx={r} fill="#0F4C81" />
+          <path d="M20 8L30 12.2V20.5C30 26.4 25.8 30.8 20 32.5C14.2 30.8 10 26.4 10 20.5V12.2L20 8Z" fill="#FFFFFF" fillOpacity="0.14" stroke="#E0F2FE" strokeWidth="2" />
+          <path d="M15 15.5L20 26.5L25 15.5" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case "factorio":
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" stroke="#F59E0B" strokeWidth="2.2" />
+        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+          <rect width="40" height="40" rx={r} fill="#B45309" />
+          <circle cx="20" cy="20" r="5.5" stroke="#FEF3C7" strokeWidth="2.8" />
           <path
-            d="M12 3V5.5M12 18.5V21M3 12H5.5M18.5 12H21M5.6 5.6L7.4 7.4M16.6 16.6L18.4 18.4M18.4 5.6L16.6 7.4M7.4 16.6L5.6 18.4"
-            stroke="#FBBF24"
-            strokeWidth="2.2"
+            d="M20 9V12.5M20 27.5V31M9 20H12.5M27.5 20H31M12.2 12.2L14.7 14.7M25.3 25.3L27.8 27.8M27.8 12.2L25.3 14.7M14.7 25.3L12.2 27.8"
+            stroke="#FEF3C7"
+            strokeWidth="2.8"
             strokeLinecap="round"
           />
         </svg>
       );
     case "palworld":
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" fill="#3B82F6" fillOpacity="0.2" stroke="#60A5FA" strokeWidth="1.8" />
-          <path d="M3.8 12H20.2" stroke="#93C5FD" strokeWidth="1.8" />
-          <circle cx="12" cy="12" r="3" fill="#EFF6FF" stroke="#2563EB" strokeWidth="1.8" />
+        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+          <rect width="40" height="40" rx={r} fill="#1D4ED8" />
+          <circle cx="20" cy="20" r="10.5" stroke="#DBEAFE" strokeWidth="2.2" />
+          <path d="M9.8 20H30.2" stroke="#DBEAFE" strokeWidth="2.2" />
+          <circle cx="20" cy="20" r="3.6" fill="#FFFFFF" stroke="#1D4ED8" strokeWidth="1.6" />
         </svg>
       );
     case "terraria":
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 3C8.5 3 6 5.5 6 8.5C6 10.6 7.2 12.4 9 13.3V20H15V13.3C16.8 12.4 18 10.6 18 8.5C18 5.5 15.5 3 12 3Z" fill="#22C55E" fillOpacity="0.24" stroke="#4ADE80" strokeWidth="1.8" />
-          <path d="M12 13V20" stroke="#A16207" strokeWidth="2.4" strokeLinecap="round" />
+        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+          <rect width="40" height="40" rx={r} fill="#15803D" />
+          <path d="M20 8.5C15.2 8.5 11.8 12 11.8 16.2C11.8 19.2 13.5 21.8 16 23V31H24V23C26.5 21.8 28.2 19.2 28.2 16.2C28.2 12 24.8 8.5 20 8.5Z" fill="#DCFCE7" />
+          <path d="M20 22V31" stroke="#15803D" strokeWidth="2.8" strokeLinecap="round" />
         </svg>
       );
     default:
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" fill="#79553A" stroke="#52A535" strokeWidth="1.6" />
-          <path d="M4 7.5L12 12L20 7.5L12 3L4 7.5Z" fill="#52A535" />
+        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+          <rect width="40" height="40" rx={r} fill="#2E6B24" />
+          <path d="M20 9L30 14.5V25.5L20 31L10 25.5V14.5L20 9Z" fill="#7C5438" />
+          <path d="M10 14.5L20 20L30 14.5L20 9L10 14.5Z" fill="#65B741" />
+          <path d="M20 20V31L30 25.5V14.5L20 20Z" fill="#5D3E28" />
         </svg>
       );
   }

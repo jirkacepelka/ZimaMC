@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { formatBytes, formatMB, get, post, type GameId, type Server } from "../api";
-import { GameIcon, gameOf, isMinecraft, isRustMinecraft } from "../games";
+import { accentColor, GameIcon, gameOf, isMinecraft, isRustMinecraft } from "../games";
 import { CopyAddress, Meter, StatusPill, useAction, useApp, usePoll } from "../ui";
 
 export function bestAddress(s: Server) {
@@ -19,73 +19,76 @@ export function ServerCard({ s, onChange }: { s: Server; onChange: () => void })
   const game = s.game ?? gameOf(s.type);
   const mc = isMinecraft(s.type);
   const rust = isRustMinecraft(s.type);
+  const dotColor = accentColor(s.accent);
 
   return (
-    <article className="card" data-accent={s.accent || undefined}>
-      <div className={`art t-${s.type}`}>
-        <GameIcon game={game} type={s.type} size={28} />
-        <div className="art-game">
-          <strong>{t(`games.${game}.name`)}</strong>
-          <span>
-            {t(`types.${s.type}.name`)}
-            {s.version && s.version !== "latest" ? ` · ${s.version}` : ""}
-          </span>
+    <article className="card">
+      <div className="card-head">
+        <GameIcon game={game} type={s.type} size={42} />
+        <div className="card-title-wrap">
+          <div className="card-title-row">
+            {dotColor && <span className="accent-marker" style={{ background: dotColor }} aria-hidden="true" />}
+            <h3>{s.name}</h3>
+          </div>
+          <div className="card-sub">
+            <span>{t(`games.${game}.name`)}</span>
+            <span className="sep">·</span>
+            <span>
+              {t(`types.${s.type}.name`)}
+              {s.version && s.version !== "latest" ? ` ${s.version}` : ""}
+            </span>
+            {rust && <span className="engine-tag">Rust</span>}
+          </div>
         </div>
-        <div className="spacer" />
-        {rust && <span className="badge rust">⚡ Rust</span>}
         <StatusPill status={s.status} progress={s.downloadProgress} />
       </div>
-      <div className="body">
-        <div className="stack-sm" style={{ gap: 4 }}>
-          <h3>{s.name}</h3>
-          {s.note && <p className="card-note">{s.note}</p>}
+
+      {s.note && <p className="card-note">{s.note}</p>}
+
+      <div className="card-stats">
+        <div className="card-stat-row">
+          <span className="muted">{mc ? t("server.players") : t("server.port")}</span>
+          <strong className="num">
+            {mc
+              ? `${s.players.online} / ${s.properties.maxPlayers}`
+              : `${s.port} ${(s.protocol ?? "udp").toUpperCase()}`}
+          </strong>
         </div>
-
-        <div className="card-metrics">
-          <div className="metric-box">
-            <span>{mc ? t("server.players") : t("server.port")}</span>
-            <strong>
-              {mc
-                ? `${s.players.online} / ${s.properties.maxPlayers}`
-                : `${s.port} ${(s.protocol ?? "udp").toUpperCase()}`}
-            </strong>
-          </div>
-          <div className="metric-box">
-            <span>{t("server.memory")}</span>
-            <strong>
-              {s.stats
-                ? `${formatMB(s.stats.memoryMB)} / ${formatMB(s.containerMemoryMB)}`
-                : formatMB(s.memoryMB)}
-            </strong>
-          </div>
+        <div className="card-stat-row">
+          <span className="muted">{t("server.memory")}</span>
+          <strong className="num">
+            {s.stats
+              ? `${formatMB(s.stats.memoryMB)} / ${formatMB(s.containerMemoryMB)}`
+              : formatMB(s.memoryMB)}
+          </strong>
         </div>
+        {s.stats && <Meter value={s.stats.memoryMB} max={s.containerMemoryMB} />}
+      </div>
 
-        {addr && <CopyAddress value={addr} />}
+      {addr && <CopyAddress value={addr} />}
 
-        <div className="row">
-          <button className="btn stone" style={{ flex: 1 }} onClick={() => nav(`/servers/${s.id}`)}>
-            {t("server.manage")}
+      <div className="card-actions">
+        <button className="btn stone" onClick={() => nav(`/servers/${s.id}`)}>
+          {t("server.manage")}
+        </button>
+        <div className="spacer" />
+        {isUp(s) ? (
+          <button
+            className="btn danger"
+            disabled={busy || s.status === "stopping"}
+            onClick={() => run(() => post(`/api/servers/${s.id}/stop`)).then(onChange)}
+          >
+            {t("server.stop")}
           </button>
-          {isUp(s) ? (
-            <button
-              className="btn danger"
-              style={{ flex: 1 }}
-              disabled={busy || s.status === "stopping"}
-              onClick={() => run(() => post(`/api/servers/${s.id}/stop`)).then(onChange)}
-            >
-              {t("server.stop")}
-            </button>
-          ) : (
-            <button
-              className="btn"
-              style={{ flex: 1 }}
-              disabled={busy}
-              onClick={() => run(() => post(`/api/servers/${s.id}/start`)).then(onChange)}
-            >
-              {t("server.start")}
-            </button>
-          )}
-        </div>
+        ) : (
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => run(() => post(`/api/servers/${s.id}/start`)).then(onChange)}
+          >
+            {t("server.start")}
+          </button>
+        )}
       </div>
     </article>
   );
@@ -144,7 +147,7 @@ export default function Dashboard() {
         <div className="notice">{t(system.runtime === "native" ? "windows.stayOnApp" : "windows.stayOn")}</div>
       )}
 
-      <div className="row">
+      <div className="page-head">
         <div>
           <h1>{t("dashboard.title")}</h1>
           {servers && servers.length > 0 && (
@@ -157,6 +160,7 @@ export default function Dashboard() {
         </Link>
       </div>
 
+      {/* Horizontal usage strip is shown in top-nav themes (Minecraft Classic) and on narrow mobile screens */}
       {usage && (
         <div className="usage">
           <div className="usage-card">
@@ -200,31 +204,21 @@ export default function Dashboard() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="filter-pills">
+          <div className="segmented" role="group" aria-label={t("dashboard.filterAll")}>
             {presentGames.length > 1 && (
               <>
-                <button type="button" className={`filter-pill${gameFilter === "all" ? " on" : ""}`} onClick={() => setGameFilter("all")}>
+                <button type="button" className={gameFilter === "all" ? "on" : ""} onClick={() => setGameFilter("all")}>
                   {t("dashboard.filterAll")} ({servers.length})
                 </button>
                 {presentGames.map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    className={`filter-pill${gameFilter === g ? " on" : ""}`}
-                    onClick={() => setGameFilter(g)}
-                  >
-                    <GameIcon game={g} size={15} />
+                  <button key={g} type="button" className={gameFilter === g ? "on" : ""} onClick={() => setGameFilter(g)}>
                     {t(`games.${g}.name`)}
                   </button>
                 ))}
               </>
             )}
-            <button
-              type="button"
-              className={`filter-pill${onlyRunning ? " on" : ""}`}
-              onClick={() => setOnlyRunning((v) => !v)}
-            >
-              ● {t("dashboard.filterRunning")} ({running})
+            <button type="button" className={onlyRunning ? "on" : ""} onClick={() => setOnlyRunning((v) => !v)}>
+              {t("dashboard.filterRunning")} ({running})
             </button>
           </div>
         </div>

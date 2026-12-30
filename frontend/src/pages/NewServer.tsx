@@ -313,7 +313,7 @@ export default function NewServer() {
                     <button key={k} type="button" className="choice" aria-pressed={mcKind === k} onClick={() => setMcKind(k)}>
                       <b>
                         {t(`newServer.kind.${k}.name`)}
-                        {k === "rust" && <span className="badge rust">⚡ Rust</span>}
+                        {k === "rust" && <span className="engine-tag">Rust</span>}
                       </b>
                       <small>{t(`newServer.kind.${k}.text`)}</small>
                     </button>

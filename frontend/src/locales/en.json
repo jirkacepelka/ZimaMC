@@ -95,7 +95,7 @@
       "text": "Paper for big servers: uses all CPU cores. Only some plugins support it."
     },
     "PUMPKIN": {
-      "name": "Pumpkin (Rust)",
+      "name": "Pumpkin",
       "text": "Ultra-fast Rust Minecraft server: boots in milliseconds, ~100 MB RAM, native multithreading."
     },
     "VANILLA": {
@@ -111,19 +111,19 @@
       "text": "The classic loader for big modpacks."
     },
     "VALHEIM": {
-      "name": "Valheim Dedicated",
+      "name": "Dedicated",
       "text": "Official Valheim server with optional Crossplay and BepInEx mod support."
     },
     "FACTORIO": {
-      "name": "Factorio Headless",
+      "name": "Headless",
       "text": "Lightweight dedicated factory server on UDP 34197."
     },
     "PALWORLD": {
-      "name": "Palworld Dedicated",
+      "name": "Dedicated",
       "text": "Multithreaded Palworld survival server on UDP 8211."
     },
     "TERRARIA": {
-      "name": "Terraria (TShock)",
+      "name": "TShock",
       "text": "Classic Terraria server with TShock management on TCP 7777."
     }
   },
@@ -162,19 +162,19 @@
   "themes": {
     "zimaos": {
       "name": "ZimaOS Native",
-      "text": "Clean frosted-glass look that matches ZimaOS (Light & Dark)."
+      "text": "Authentic ZimaOS sidebar, CPU/RAM rings, and Light/Dark mode."
     },
     "minecraft": {
       "name": "Minecraft Classic",
       "text": "The original blocky dark theme with grass strip."
     },
     "nordic": {
-      "name": "Nordic Frost",
-      "text": "Cool arctic slate & ice-cyan theme."
+      "name": "Nordic Paper",
+      "text": "Clean warm-paper editorial light theme with crisp contrast."
     },
     "obsidian": {
-      "name": "Obsidian Pro",
-      "text": "High-contrast OLED black with emerald accents."
+      "name": "Obsidian Industrial",
+      "text": "Matte monochrome dark theme with hardware-orange accents."
     }
   },
   "colorSchemes": {
@@ -207,6 +207,7 @@
   },
   "dashboard": {
     "title": "My servers",
+    "systemStatus": "System Status",
     "running": "{{running}} of {{total}} running",
     "create": "Create server",
     "memory": "Memory in use",

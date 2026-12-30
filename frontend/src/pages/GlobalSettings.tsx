@@ -62,8 +62,11 @@ export default function GlobalSettings() {
               onClick={() => void selectTheme(item.id)}
             >
               <div className="theme-swatch" style={{ background: item.preview.bg }}>
-                <div className="theme-swatch-bar" style={{ background: item.preview.panel, border: `1px solid ${item.preview.accent}` }} />
-                <div className="theme-swatch-dot" style={{ background: item.preview.accent }} />
+                <div className="theme-swatch-side" style={{ background: item.preview.sidebar }} />
+                <div className="theme-swatch-main">
+                  <div className="theme-swatch-card" style={{ background: item.preview.panel }} />
+                  <div className="theme-swatch-pill" style={{ background: item.preview.accent }} />
+                </div>
               </div>
               <div className="stack-sm" style={{ gap: 2 }}>
                 <strong>{t(`themes.${item.id}.name`)}</strong>

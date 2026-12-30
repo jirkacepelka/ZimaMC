@@ -68,7 +68,7 @@ export default function ServerPage() {
             <div className="row" style={{ gap: 10 }}>
               <h1 style={{ minWidth: 0, overflowWrap: "anywhere" }}>{server.name}</h1>
               <StatusPill status={server.status} progress={server.downloadProgress} />
-              {isRustMinecraft(server.type) && <span className="badge rust">⚡ Rust</span>}
+              {isRustMinecraft(server.type) && <span className="engine-tag">Rust</span>}
             </div>
             <p className="hint">
               {t(`games.${game}.name`)} · {t(`types.${server.type}.name`)}
