@@ -3,6 +3,7 @@ export type GameId = "minecraft" | "valheim" | "factorio" | "palworld" | "terrar
 export type ThemeId = "zimaos" | "minecraft" | "nordic" | "obsidian";
 export type ColorSchemePref = "system" | "light" | "dark";
 export type ServerStatus = "offline" | "downloading" | "starting" | "online" | "stopping" | "crashed";
+export type ServerStage = "preparing" | "pulling" | "creating" | "starting" | "stopping";
 
 export interface Properties {
   motd: string;
@@ -62,6 +63,7 @@ export interface Server {
   domain?: { zoneId: string; zoneName: string; name: string };
   tunnel?: { tunnelId: string; address?: string };
   status: ServerStatus;
+  stage?: ServerStage | null;
   downloadProgress?: number;
   /** Why the last start failed, when ZimaMC knows (an errors.* key and its parameters). */
   problem: { code: string; params?: Record<string, unknown> } | null;
@@ -123,11 +125,13 @@ export class ApiError extends Error {
 export async function api<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
+    // Let the browser include the multipart boundary for file uploads.
+    const data = body instanceof FormData ? body : JSON.stringify(body);
     res = await fetch(url, {
       method,
       credentials: "same-origin",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : {},
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: typeof data === "string" ? { "Content-Type": "application/json" } : {},
+      body: data,
     });
   } catch {
     throw new ApiError("offline");

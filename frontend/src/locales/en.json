@@ -313,8 +313,9 @@
     "settings": "Settings"
   },
   "overview": {
-    "pumpkinBadge": "⚡ Running on Pumpkin (Rust) — native machine code, no JVM overhead or GC lag spikes.",
+    "pumpkinBadge": "Running on Pumpkin (Rust) — native machine code, no JVM overhead or GC lag spikes.",
     "joinTitle": "How to join",
+    "joinOffline": "The server is offline right now. Start it so players can connect.",
     "domain": "Your domain",
     "tunnel": "Tunnel address",
     "internet": "From the internet",
@@ -328,6 +329,16 @@
   },
   "console": {
     "offline": "The server is offline. Start it to see its output here.",
+    "crashed": "The server crashed. Check the log above or start it again.",
+    "connecting": "Connecting to console…",
+    "reconnecting": "Reconnecting to console…",
+    "activity": {
+      "preparing": "Preparing server files and configuration…",
+      "pulling": "Downloading the latest server image…",
+      "creating": "Creating server container…",
+      "starting": "Starting the server, waiting for console output…",
+      "stopping": "Saving the world and stopping the server…"
+    },
     "waiting": "Waiting for the server…",
     "placeholder": "Type a command, e.g. say Hello",
     "needsOnline": "Commands work when the server is online",
@@ -585,6 +596,10 @@
     }
   },
   "settings": {
+    "image": "Server image",
+    "imageHint": "Pull the latest Docker image for this server. If it is running, it will restart automatically.",
+    "updateImage": "Update image",
+    "updatingImage": "Updating image…",
     "general": "General",
     "name": "Server name",
     "motd": "Message in the server list",
@@ -718,7 +733,51 @@
     "forge_install_failed": "Installing Forge failed. The console has the details.",
     "java_start_failed": "Java could not be started. Try starting the server again.",
     "java_download_failed": "Java could not be downloaded. Check the internet connection.",
-    "docker_required_for_game": "This game ({{game}}) requires Docker (ZimaOS or Docker Desktop on Windows) to run."
+    "docker_required_for_game": "This game ({{game}}) requires Docker (ZimaOS or Docker Desktop on Windows) to run.",
+    "invalid_wasm_plugin": "Pumpkin plugins must be .wasm files.",
+    "invalid_url": "Enter a valid https:// URL to a .wasm plugin file."
+  },
+  "activity": {
+    "label": "Server activity",
+    "retrying": "Retrying automatically…",
+    "title": {
+      "preparing": "Preparing server…",
+      "pulling": "Downloading server image…",
+      "files": "Downloading server files…",
+      "creating": "Creating container…",
+      "starting": "Starting server…",
+      "stopping": "Stopping server…"
+    },
+    "steps": {
+      "preparing": "Prepare",
+      "pulling": "Download",
+      "creating": "Create",
+      "starting": "Start",
+      "stopping": "Stop"
+    },
+    "detail": {
+      "preparing": "Writing configuration and setting up server folders.",
+      "pulling": "Fetching the latest server image. The first download can take a minute.",
+      "files": "Downloading the server runtime and software. This happens once per version.",
+      "creating": "Setting up container limits, ports, and storage mounts.",
+      "starting": "Server is booting up and loading the world. Console output will appear shortly.",
+      "stopping": "Saving the world cleanly and shutting down.",
+      "update_online": "Downloading the newest image — the server will restart automatically once ready.",
+      "update_offline": "Downloading the newest image in the background. Start the server when ready."
+    }
+  },
+  "pumpkin": {
+    "title": "Pumpkin plugins (.wasm)",
+    "intro": "Pumpkin runs sandboxed WebAssembly (.wasm) plugins from the plugins/ folder instead of Java .jar plugins.",
+    "market": "Browse Pumpkin Market",
+    "upload": "Upload .wasm plugin",
+    "urlLabel": "Direct HTTPS link to .wasm plugin",
+    "urlPlaceholder": "https://example.com/my-plugin.wasm",
+    "installUrl": "Install from URL",
+    "hint": "Restart the server after adding or removing plugins so Pumpkin loads them.",
+    "installedTitle": "Installed .wasm plugins",
+    "none": "No .wasm plugins installed yet. Upload one above or browse Pumpkin Market.",
+    "uploaded": "Plugin uploaded."
   },
   "details": {
     "about": "Description",

@@ -16,11 +16,12 @@ export default function Overview({ server: s }: ServerTabProps) {
   return (
     <div className="stack">
       {isRustMinecraft(s.type) && (
-        <div className="notice ok">{t("overview.pumpkinBadge")}</div>
+        <div className="notice">{t("overview.pumpkinBadge")} <Link to={`/servers/${s.id}/plugins`}>{t("pumpkin.title")}</Link></div>
       )}
 
       <div className="panel stack">
         <h2><Link2 size={18} />{t("overview.joinTitle")}</h2>
+        {s.status !== "online" && <p className="muted">{t("overview.joinOffline")}</p>}
         {a.domain && (
           <div className="stack-sm">
             <span className="muted">{t("overview.domain")}</span>
@@ -70,26 +71,26 @@ export default function Overview({ server: s }: ServerTabProps) {
         </div>
       )}
 
-      <div className="grid2">
+      {s.stats && <div className="grid2">
         <div className="panel stack-sm">
           <div className="row">
             <span className="metric-name"><MemoryStick size={16} />{t("server.memory")}</span>
             <div className="spacer" />
-            <b className="num">{s.stats ? `${formatMB(s.stats.memoryMB)} / ${formatMB(s.containerMemoryMB)}` : "–"}</b>
+            <b className="num">{formatMB(s.stats.memoryMB)} / {formatMB(s.containerMemoryMB)}</b>
           </div>
-          <Meter label={t("server.memory")} value={s.stats?.memoryMB ?? 0} max={s.containerMemoryMB} />
+          <Meter label={t("server.memory")} value={s.stats.memoryMB} max={s.containerMemoryMB} />
         </div>
         <div className="panel stack-sm">
           <div className="row">
             <span className="metric-name"><Cpu size={16} />{t("server.cpu")}</span>
             <div className="spacer" />
-            <b className="num">{s.stats ? `${Math.round(s.stats.cpuPercent)} %` : "–"}</b>
+            <b className="num">{Math.round(s.stats.cpuPercent)} %</b>
           </div>
-          <Meter label="CPU" value={s.stats?.cpuPercent ?? 0} max={s.cpus * 100} />
+          <Meter label="CPU" value={s.stats.cpuPercent} max={s.cpus * 100} />
         </div>
-      </div>
+      </div>}
 
-      {mc && (
+      {mc && s.status === "online" && (
         <div className="panel stack">
           <h2><Users size={18} />{t("overview.playersTitle", { online: s.players.online, max: s.properties.maxPlayers })}</h2>
           {s.players.names.length ? (

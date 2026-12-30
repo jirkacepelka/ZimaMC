@@ -1,3 +1,4 @@
+import { Download, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -6,9 +7,13 @@ import { PortsEditor } from "../../components/PortsEditor";
 import { StoragePanel } from "../../components/StoragePanel";
 import { ACCENTS, isJavaMinecraft, isMinecraft, minMemoryForType } from "../../games";
 import { Confirm, Expert, useAction, useApp, useToast } from "../../ui";
+import { inTransition } from "../../useServers";
 import type { ServerTabProps } from "../ServerPage";
 
-export default function Settings({ server, reload }: ServerTabProps) {
+export default function Settings({ server, reload, updating, onUpdateImage }: ServerTabProps & {
+  updating: boolean;
+  onUpdateImage: () => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
@@ -24,6 +29,7 @@ export default function Settings({ server, reload }: ServerTabProps) {
   const [port, setPort] = useState(String(server.port));
   const [version, setVersion] = useState(server.version);
   const [versions, setVersions] = useState<string[]>([]);
+  const [versionError, setVersionError] = useState(false);
   const [autoStart, setAutoStart] = useState(server.autoStart);
   const [jvmFlags, setJvmFlags] = useState(server.advanced.jvmFlags ?? "");
   const [javaTag, setJavaTag] = useState(server.advanced.javaImageTag ?? "");
@@ -42,7 +48,7 @@ export default function Settings({ server, reload }: ServerTabProps) {
     if (!mc) return;
     get<{ versions: string[] }>(`/api/versions/${server.type}`)
       .then((r) => setVersions(r.versions))
-      .catch(() => {});
+      .catch(() => setVersionError(true));
   }, [server.type, mc]);
 
   const limits = system?.settings.limits;
@@ -83,6 +89,18 @@ export default function Settings({ server, reload }: ServerTabProps) {
 
   return (
     <div className="stack">
+      {system?.runtime === "docker" && (
+        <section className="panel row image-update">
+          <div className="stack-sm">
+            <h2>{t("settings.image")}</h2>
+            <p className="muted">{t("settings.imageHint")}</p>
+          </div>
+          <button className="btn stone" disabled={busy || updating || inTransition(server) || server.move?.state === "copying"} onClick={onUpdateImage}>
+            {updating ? <LoaderCircle className="spin" size={16} /> : <Download size={16} />}
+            {t(updating ? "settings.updatingImage" : "settings.updateImage")}
+          </button>
+        </section>
+      )}
       <div className="panel stack">
         <h2>{t("settings.general")}</h2>
         <div className="grid2">
@@ -286,6 +304,7 @@ export default function Settings({ server, reload }: ServerTabProps) {
                   </option>
                 ))}
               </select>
+              {versionError && <span className="error-text">{t("errors.versions_unavailable")}</span>}
             </label>
           )}
           {javaMc && (
@@ -333,11 +352,12 @@ export default function Settings({ server, reload }: ServerTabProps) {
       </Expert>
 
       <div className="row">
-        <button className="btn danger" onClick={() => setDeleting(true)}>
+        <button className="btn danger" disabled={busy || inTransition(server)} onClick={() => setDeleting(true)}>
           {t("settings.delete")}
         </button>
         <div className="spacer" />
-        <button className="btn big" disabled={busy} onClick={save}>
+        <button className="btn big" disabled={busy || !name.trim()} onClick={save}>
+          {busy && !deleting && <LoaderCircle className="spin" size={16} />}
           {t("common.save")}
         </button>
       </div>

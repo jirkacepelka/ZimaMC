@@ -2,9 +2,11 @@ import { ArrowRight, MemoryStick, Network, Play, Plus, Search, Square, Users } f
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { formatBytes, formatMB, get, post, type GameId, type Server } from "../api";
+import { formatBytes, formatMB, type GameId, type Server } from "../api";
+import { ServerActivity } from "../components/ServerActivity";
 import { accentColor, GameArt, gameOf, isMinecraft, ServerArtwork } from "../games";
-import { CopyAddress, Meter, StatusPill, useAction, useApp, usePoll } from "../ui";
+import { CopyAddress, Meter, StatusPill, useApp, useErrorText, usePoll } from "../ui";
+import { inTransition, useServers } from "../useServers";
 
 export function bestAddress(s: Server) {
   return s.address.domain ?? s.address.tunnel ?? s.address.public ?? s.address.lan;
@@ -12,9 +14,8 @@ export function bestAddress(s: Server) {
 
 export const isUp = (s: Server) => ["online", "starting", "downloading", "stopping"].includes(s.status);
 
-export function ServerCard({ s, onChange }: { s: Server; onChange: () => void }) {
+export function ServerCard({ s, busy, onToggle }: { s: Server; busy: boolean; onToggle: () => void }) {
   const { t } = useTranslation();
-  const [run, busy] = useAction();
   const addr = bestAddress(s);
   const mc = isMinecraft(s.type);
   const dotColor = accentColor(s.accent);
@@ -30,10 +31,10 @@ export function ServerCard({ s, onChange }: { s: Server; onChange: () => void })
             {dotColor && <span className="accent-marker" style={{ background: dotColor }} aria-hidden="true" />}
             <Link to={`/servers/${s.id}`}>{s.name}</Link>
           </h2>
-          <StatusPill status={s.status} progress={s.downloadProgress} />
+          <StatusPill status={s.status} />
         </div>
         {s.note && <p className="card-note">{s.note}</p>}
-        <div className="card-stats">
+        {inTransition(s) ? <ServerActivity server={s} compact /> : <div className="card-stats">
           <div className="card-stat">
             {mc ? <Users size={15} /> : <Network size={15} />}
             {mc ? t("server.players") : t("server.port")}
@@ -48,7 +49,7 @@ export function ServerCard({ s, onChange }: { s: Server; onChange: () => void })
             </strong>
           </div>
           {s.stats && <Meter label={t("server.memory")} value={s.stats.memoryMB} max={s.containerMemoryMB} />}
-        </div>
+        </div>}
         {addr && <CopyAddress value={addr} />}
       </div>
       <div className="card-actions">
@@ -58,8 +59,8 @@ export function ServerCard({ s, onChange }: { s: Server; onChange: () => void })
         {isUp(s) ? (
           <button
             className="btn danger"
-            disabled={busy || s.status === "stopping"}
-            onClick={() => run(() => post(`/api/servers/${s.id}/stop`)).then(onChange)}
+            disabled={busy || s.status === "stopping" || s.status === "downloading"}
+            onClick={onToggle}
           >
             <Square size={13} fill="currentColor" />{t("server.stop")}
           </button>
@@ -67,7 +68,7 @@ export function ServerCard({ s, onChange }: { s: Server; onChange: () => void })
           <button
             className="btn"
             disabled={busy}
-            onClick={() => run(() => post(`/api/servers/${s.id}/start`)).then(onChange)}
+            onClick={onToggle}
           >
             <Play size={14} fill="currentColor" />{t("server.start")}
           </button>
@@ -80,17 +81,13 @@ export function ServerCard({ s, onChange }: { s: Server; onChange: () => void })
 export default function Dashboard() {
   const { t } = useTranslation();
   const { system, reloadSystem } = useApp();
-  const [servers, setServers] = useState<Server[] | null>(null);
+  const { servers, pending, perform, error } = useServers();
+  const errorText = useErrorText();
   const [search, setSearch] = useState("");
   const [gameFilter, setGameFilter] = useState<GameId | "all">("all");
   const [onlyRunning, setOnlyRunning] = useState(false);
 
-  const load = async () => {
-    const r = await get<{ servers: Server[] }>("/api/servers").catch(() => null);
-    if (r) setServers(r.servers);
-    await reloadSystem().catch(() => {});
-  };
-  usePoll(load, 3000);
+  usePoll(() => reloadSystem().catch(() => {}), 3000);
 
   const usage = system?.usage;
   const running = servers?.filter(isUp).length ?? 0;
@@ -212,7 +209,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      {servers === null && <p className="loading-text">{t("common.loading")}</p>}
+      {error && <div className="notice error" role="alert">{errorText(error)} {t("activity.retrying")}</div>}
+      {servers === null && !error && <p className="loading-text" role="status">{t("common.loading")}</p>}
       {servers && servers.length === 0 && (
         <div className="empty">
           <div className="empty-world"><GameArt game="minecraft" /></div>
@@ -243,7 +241,7 @@ export default function Dashboard() {
       {filtered.length > 0 && (
         <div className="cards">
           {filtered.map((s) => (
-            <ServerCard key={s.id} s={s} onChange={load} />
+            <ServerCard key={s.id} s={s} busy={!!pending[s.id]} onToggle={() => perform(s.id, isUp(s) ? "stop" : "start")} />
           ))}
         </div>
       )}

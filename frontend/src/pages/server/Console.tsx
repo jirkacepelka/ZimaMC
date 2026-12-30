@@ -1,7 +1,10 @@
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { post } from "../../api";
 import CommandSheet from "../../components/CommandSheet";
+import { stageOf } from "../../components/ServerActivity";
+import { inTransition } from "../../useServers";
 import { useAction } from "../../ui";
 import type { ServerTabProps } from "../ServerPage";
 
@@ -17,6 +20,7 @@ function lineClass(l: string) {
 export default function Console({ server }: ServerTabProps) {
   const { t } = useTranslation();
   const [lines, setLines] = useState<string[]>([]);
+  const [connection, setConnection] = useState<"connecting" | "connected" | "reconnecting">("connecting");
   const [cmd, setCmd] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [hIdx, setHIdx] = useState(-1);
@@ -28,12 +32,15 @@ export default function Console({ server }: ServerTabProps) {
   useEffect(() => {
     let ws: WebSocket | null = null;
     let closed = false;
-    let buf = "";
+    let retry: number | undefined;
     const connect = () => {
+      let buf = "";
+      let first = true;
       const proto = location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(`${proto}://${location.host}/api/servers/${server.id}/console`);
-      ws.onopen = () => setLines([]);
+      ws.onopen = () => { if (!closed) setConnection("connected"); };
       ws.onmessage = (ev) => {
+        if (closed) return;
         buf += String(ev.data);
         const parts = buf.split("\n");
         buf = parts.pop() ?? "";
@@ -48,15 +55,22 @@ export default function Console({ server }: ServerTabProps) {
           )
           // ZimaMC's own RCON connections (one per command) are just noise.
           .filter((p) => !/Thread RCON Client .* (started|shutting down)/.test(p) && !/^\s*(started|shutting down)\s*$/.test(p));
-        setLines((ls) => [...ls, ...clean].slice(-MAX_LINES));
+        if (!clean.length) return;
+        // The socket replays recent logs. Keep the previous output until the replay arrives.
+        const replace = first;
+        first = false;
+        setLines((ls) => [...(replace ? [] : ls), ...clean].slice(-MAX_LINES));
       };
       ws.onclose = () => {
-        if (!closed) setTimeout(connect, 3000);
+        if (closed) return;
+        setConnection("reconnecting");
+        retry = window.setTimeout(connect, 3000);
       };
     };
     connect();
     return () => {
       closed = true;
+      window.clearTimeout(retry);
       ws?.close();
     };
   }, [server.id]);
@@ -67,18 +81,25 @@ export default function Console({ server }: ServerTabProps) {
 
   const send = async () => {
     const c = cmd.trim();
-    if (!c) return;
+    if (!c || busy || !online) return;
+    const r = await run(() => post<{ output: string }>(`/api/servers/${server.id}/command`, { command: c }));
+    if (!r) return;
     setHistory((h) => [c, ...h.filter((x) => x !== c)].slice(0, 50));
     setHIdx(-1);
-    setCmd("");
-    const r = await run(() => post<{ output: string }>(`/api/servers/${server.id}/command`, { command: c }));
+    setCmd((current) => current === cmd ? "" : current);
     setLines((ls) => [...ls, `> ${c}`, ...(r?.output ? r.output.split("\n") : [])].slice(-MAX_LINES));
   };
 
   const online = server.status === "online";
+  const active = inTransition(server);
+  const waiting = active ? t(`console.activity.${stageOf(server)}`)
+    : online ? t("console.waiting") : server.status === "crashed" ? t("console.crashed") : t("console.offline");
 
   return (
     <div className="stack">
+      {connection !== "connected" && (
+        <p className="row muted" role="status"><LoaderCircle className="spin" size={15} />{t(`console.${connection}`)}</p>
+      )}
       <div
         className="console"
         role="log"
@@ -88,7 +109,13 @@ export default function Console({ server }: ServerTabProps) {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
       >
-        {lines.length === 0 && <span className="muted">{server.status === "offline" ? t("console.offline") : t("console.waiting")}</span>}
+        {!lines.length && connection === "connected" && (
+          <span className="row muted">
+            {active && <LoaderCircle className="spin" size={15} />}
+            {waiting}
+            {active && !!server.downloadProgress && <span className="num">{server.downloadProgress} %</span>}
+          </span>
+        )}
         {lines.map((l, i) => (
           <div key={i} className={lineClass(l)}>
             {l}
@@ -123,7 +150,8 @@ export default function Console({ server }: ServerTabProps) {
             }
           }}
         />
-        <button className="btn" disabled={!online || busy}>
+        <button className="btn" disabled={!online || busy || !cmd.trim()}>
+          {busy && <LoaderCircle className="spin" size={15} />}
           {t("console.send")}
         </button>
         <button type="button" className="btn stone" onClick={() => setSheet(true)}>

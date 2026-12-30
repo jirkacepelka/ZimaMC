@@ -172,12 +172,11 @@ export function Confirm({
 
 // ---------- small pieces ----------
 
-export function StatusPill({ status, progress }: { status: ServerStatus; progress?: number }) {
+export function StatusPill({ status }: { status: ServerStatus }) {
   const { t } = useTranslation();
   return (
-    <span className={`pill ${status}`}>
+    <span className={`pill ${status}`} role="status">
       {t(`status.${status}`)}
-      {status === "downloading" && progress !== undefined ? ` ${progress} %` : ""}
     </span>
   );
 }
@@ -278,9 +277,11 @@ export function usePoll(fn: () => Promise<unknown> | void, ms: number, deps: unk
       if (alive && document.visibilityState === "visible") void ref.current();
     };
     tick();
+    document.addEventListener("visibilitychange", tick);
     const h = setInterval(tick, ms);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", tick);
       clearInterval(h);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

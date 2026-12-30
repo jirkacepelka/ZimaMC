@@ -12,6 +12,7 @@ import { Auth } from "./auth.js";
 import { Backups, backupEntries } from "./backups.js";
 import { IS_WINDOWS, VERSION } from "./config.js";
 import { DockerManager } from "./docker.js";
+import { downloadTo } from "./native/download.js";
 import { NativeRuntime } from "./native/runtime.js";
 import type { Runtime } from "./runtime.js";
 import { Benchmarks, BYTES_PER_CHUNK, chunksPerSecond } from "./benchmark.js";
@@ -219,13 +220,26 @@ export async function buildApp(deps: AppDeps = {}) {
   for (const action of ["start", "stop", "restart"] as const) {
     app.post<IdParams>(`/api/servers/:id/${action}`, async (req) => {
       const id = req.params.id;
-      if (action === "start") await servers.checkCanStart(id);
-      else servers.get(id);
+      if (action === "start") {
+        await servers.checkCanStart(id);
+        servers.markStarting(id);
+      } else {
+        servers.get(id);
+      }
       // Starting can take minutes (image download); answer right away and let the UI poll.
       servers[action](id).catch((e) => app.log.error(e));
       return { ok: true };
     });
   }
+
+  app.post<IdParams>("/api/servers/:id/update-image", async (req) => {
+    const id = req.params.id;
+    servers.get(id);
+    if (!runtime.pullLatest) throw new HttpError(400, "bad_request");
+    servers.markStarting(id);
+    servers.updateImage(id).catch((e) => app.log.error(e));
+    return { ok: true };
+  });
 
   app.post<IdParams>("/api/servers/:id/kill", async (req) => {
     servers.get(req.params.id);
@@ -397,6 +411,66 @@ export async function buildApp(deps: AppDeps = {}) {
     const updates = await modrinth.checkUpdates(s);
     for (const u of updates) saveInstalled(s.id, await modrinth.install(servers.get(s.id), u.projectId));
     return { updated: updates.length, restartNeeded: updates.length > 0 && (await runtime.isRunning(s.id)) };
+  });
+
+  // ---- Pumpkin (Rust) WASM plugins ----
+
+  const pumpkinPluginsDir = (id: string) => {
+    const s = servers.get(id);
+    if (s.type !== "PUMPKIN") throw new HttpError(400, "bad_request");
+    return path.join(files.serverDir(s.id), "plugins");
+  };
+
+  app.get<IdParams>("/api/servers/:id/pumpkin-plugins", async (req) => {
+    const dir = pumpkinPluginsDir(req.params.id);
+    await files.ensureDir(dir);
+    const entries = await files.listDir(dir, "");
+    return {
+      plugins: entries
+        .filter((e) => !e.dir && e.name.toLowerCase().endsWith(".wasm"))
+        .map((e) => ({ name: e.name, size: e.size, modified: e.modified })),
+    };
+  });
+
+  app.post<IdParams>("/api/servers/:id/pumpkin-plugins/upload", async (req) => {
+    const dir = pumpkinPluginsDir(req.params.id);
+    await files.ensureDir(dir);
+    let count = 0;
+    for await (const part of req.files()) {
+      const base = path.basename(part.filename);
+      if (!base.toLowerCase().endsWith(".wasm")) throw new HttpError(400, "invalid_wasm_plugin");
+      const dest = files.safeJoin(dir, base);
+      await pipeline(part.file, fs.createWriteStream(dest));
+      await files.chownForServer(dest);
+      count++;
+    }
+    return { uploaded: count, restartNeeded: await runtime.isRunning(req.params.id) };
+  });
+
+  app.post<IdParams & { Body: { url: string; fileName?: string } }>("/api/servers/:id/pumpkin-plugins/url", async (req) => {
+    const dir = pumpkinPluginsDir(req.params.id);
+    await files.ensureDir(dir);
+    const rawUrl = String(req.body?.url ?? "").trim();
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new HttpError(400, "invalid_url");
+    }
+    if (parsed.protocol !== "https:") throw new HttpError(400, "invalid_url");
+    const guessed = path.basename(parsed.pathname) || "plugin.wasm";
+    const base = path.basename(String(req.body?.fileName ?? guessed).trim() || guessed);
+    const fileName = base.toLowerCase().endsWith(".wasm") ? base : `${base}.wasm`;
+    const dest = files.safeJoin(dir, fileName);
+    await downloadTo(parsed.toString(), dest);
+    await files.chownForServer(dest);
+    return { fileName, restartNeeded: await runtime.isRunning(req.params.id) };
+  });
+
+  app.delete<IdParams & { Querystring: { file: string } }>("/api/servers/:id/pumpkin-plugins", async (req) => {
+    const dir = pumpkinPluginsDir(req.params.id);
+    await files.remove(dir, path.basename(String(req.query.file ?? "")));
+    return { ok: true, restartNeeded: await runtime.isRunning(req.params.id) };
   });
 
   // ---- Players ----

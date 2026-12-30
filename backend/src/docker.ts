@@ -5,7 +5,7 @@ import { CONTAINER_PREFIX, IS_WINDOWS, PLAYIT_IMAGE } from "./config.js";
 import { dockerSpec } from "./games.js";
 import { plainText } from "./minecraft.js";
 import { containerMemoryMB } from "./resources.js";
-import type { Runtime, ServerStats, ServerStatus } from "./runtime.js";
+import type { Runtime, ServerStage, ServerStats, ServerStatus, StartOptions } from "./runtime.js";
 import type { ServerConfig } from "./store.js";
 
 export type { ServerStats, ServerStatus } from "./runtime.js";
@@ -19,6 +19,8 @@ export class DockerManager implements Runtime {
   docker: Docker;
   /** Image pulls in progress, by server id, with a 0-100 progress estimate. */
   pulling = new Map<string, number>();
+  /** Current lifecycle stage while preparing/pulling/creating/starting/stopping. */
+  stage = new Map<string, ServerStage>();
   stopping = new Set<string>();
 
   constructor(docker?: Docker) {
@@ -39,23 +41,36 @@ export class DockerManager implements Runtime {
     }
   }
 
-  /** Pull an image, reporting rough progress (share of layers finished). */
+  /** Pull an image, reporting smooth byte-level progress across layers. */
   async pull(ref: string, onProgress?: (pct: number) => void) {
     const stream = await this.docker.pull(ref);
-    const layers = new Map<string, boolean>();
+    const layers = new Map<string, { current: number; total: number; done: boolean }>();
     await new Promise<void>((resolve, reject) => {
       this.docker.modem.followProgress(
         stream,
         (err: Error | null) => (err ? reject(err) : resolve()),
-        (ev: { id?: string; status?: string }) => {
+        (ev: { id?: string; status?: string; progressDetail?: { current?: number; total?: number } }) => {
           if (!ev.id || !ev.status) return;
-          if (/Pulling fs layer|Waiting|Downloading|Extracting/.test(ev.status)) layers.set(ev.id, layers.get(ev.id) ?? false);
-          if (/Pull complete|Already exists/.test(ev.status)) layers.set(ev.id, true);
-          const done = [...layers.values()].filter(Boolean).length;
-          if (layers.size) onProgress?.(Math.round((done / layers.size) * 100));
+          const prev = layers.get(ev.id) ?? { current: 0, total: 0, done: false };
+          if (/Pulling fs layer|Waiting|Downloading|Extracting/.test(ev.status)) {
+            const total = ev.progressDetail?.total ?? prev.total;
+            const current = ev.progressDetail?.current ?? prev.current;
+            layers.set(ev.id, { current: Math.min(current, total || current), total, done: prev.done });
+          }
+          if (/Pull complete|Already exists/.test(ev.status)) {
+            layers.set(ev.id, { current: prev.total || 1, total: prev.total || 1, done: true });
+          }
+          if (!layers.size) return;
+          let sum = 0;
+          for (const l of layers.values()) {
+            if (l.done) sum += 1;
+            else if (l.total > 0) sum += Math.min(0.98, l.current / l.total);
+          }
+          onProgress?.(Math.min(99, Math.round((sum / layers.size) * 100)));
         },
       );
     });
+    onProgress?.(100);
   }
 
   container(id: string) {
@@ -72,6 +87,9 @@ export class DockerManager implements Runtime {
 
   async status(id: string): Promise<ServerStatus> {
     if (this.pulling.has(id)) return "downloading";
+    const stg = this.stage.get(id);
+    if (stg === "preparing" || stg === "creating" || stg === "starting") return "starting";
+    if (stg === "stopping") return "stopping";
     const info = await this.inspect(id);
     if (!info) return "offline";
     const st = info.State;
@@ -89,43 +107,68 @@ export class DockerManager implements Runtime {
     return Boolean(info?.State.Running);
   }
 
-  /** (Re)create the server container from its current configuration and start it. */
-  async start(s: ServerConfig) {
+  /** Pull the latest Docker image for a server (used on new server creation and manual updates). */
+  async pullLatest(s: ServerConfig) {
     const spec = dockerSpec(s);
-    if (spec.prepare) await spec.prepare();
-    if (!(await this.hasImage(spec.image))) {
-      this.pulling.set(s.id, 0);
-      try {
-        await this.pull(spec.image, (p) => this.pulling.set(s.id, p));
-      } finally {
-        this.pulling.delete(s.id);
-      }
+    this.stage.set(s.id, "pulling");
+    this.pulling.set(s.id, 0);
+    try {
+      await this.pull(spec.image, (p) => this.pulling.set(s.id, p));
+    } finally {
+      this.pulling.delete(s.id);
+      if (this.stage.get(s.id) === "pulling") this.stage.delete(s.id);
     }
-    await this.remove(s.id);
-    const memBytes = containerMemoryMB(s.memoryMB, s.type) * 1024 * 1024;
-    const c = await this.docker.createContainer({
-      name: containerName(s.id),
-      Image: spec.image,
-      ...(spec.user ? { User: spec.user } : {}),
-      Env: Object.entries(spec.env).map(([k, v]) => `${k}=${v}`),
-      Labels: { "zimamc.server": s.id, "zimamc.name": s.name, "zimamc.type": s.type },
-      ExposedPorts: spec.exposedPorts,
-      Tty: false,
-      OpenStdin: true,
-      HostConfig: {
-        Binds: spec.binds,
-        PortBindings: spec.portBindings,
-        ...(spec.capAdd ? { CapAdd: spec.capAdd } : {}),
-        Memory: memBytes,
-        MemorySwap: memBytes,
-        NanoCpus: Math.round(s.cpus * 1e9),
-        // Retry a crash a few times, then stay down so the UI can show "crashed".
-        // Starting after a reboot is handled by ZimaMC itself (autoStart).
-        RestartPolicy: { Name: "on-failure", MaximumRetryCount: 3 },
-        LogConfig: { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } },
-      },
-    });
-    await c.start();
+  }
+
+  /** (Re)create the server container from its current configuration and start it. */
+  async start(s: ServerConfig, opts?: StartOptions) {
+    const spec = dockerSpec(s);
+    this.stage.set(s.id, "preparing");
+    try {
+      if (spec.prepare) await spec.prepare();
+      const local = await this.hasImage(spec.image);
+      if (!local || opts?.pullLatest) {
+        this.stage.set(s.id, "pulling");
+        this.pulling.set(s.id, 0);
+        try {
+          await this.pull(spec.image, (p) => this.pulling.set(s.id, p));
+        } catch (e) {
+          // If offline and a local image already exists, keep using it.
+          if (!local) throw e;
+        } finally {
+          this.pulling.delete(s.id);
+        }
+      }
+      this.stage.set(s.id, "creating");
+      await this.remove(s.id);
+      const memBytes = containerMemoryMB(s.memoryMB, s.type) * 1024 * 1024;
+      const c = await this.docker.createContainer({
+        name: containerName(s.id),
+        Image: spec.image,
+        ...(spec.user ? { User: spec.user } : {}),
+        Env: Object.entries(spec.env).map(([k, v]) => `${k}=${v}`),
+        Labels: { "zimamc.server": s.id, "zimamc.name": s.name, "zimamc.type": s.type },
+        ExposedPorts: spec.exposedPorts,
+        Tty: false,
+        OpenStdin: true,
+        HostConfig: {
+          Binds: spec.binds,
+          PortBindings: spec.portBindings,
+          ...(spec.capAdd ? { CapAdd: spec.capAdd } : {}),
+          Memory: memBytes,
+          MemorySwap: memBytes,
+          NanoCpus: Math.round(s.cpus * 1e9),
+          // Retry a crash a few times, then stay down so the UI can show "crashed".
+          // Starting after a reboot is handled by ZimaMC itself (autoStart).
+          RestartPolicy: { Name: "on-failure", MaximumRetryCount: 3 },
+          LogConfig: { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } },
+        },
+      });
+      this.stage.set(s.id, "starting");
+      await c.start();
+    } finally {
+      this.stage.delete(s.id);
+    }
   }
 
   /** Change a running container's CPU cap without restarting it. */

@@ -1,10 +1,12 @@
 import { ArrowLeft, Archive, Folder, Globe, LayoutDashboard, Play, Puzzle, RotateCw, Settings2, Square, Terminal, Users } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
-import { ApiError, get, post, type Server } from "../api";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from "react-router-dom";
+import type { Server } from "../api";
+import { ServerActivity } from "../components/ServerActivity";
 import { ServerArtwork, isJavaMinecraft, supportsModrinth } from "../games";
-import { StatusPill, useAction, useApp, usePoll } from "../ui";
+import { StatusPill, useApp, useErrorText, usePoll } from "../ui";
+import { inTransition, useServers } from "../useServers";
 import { isUp } from "./Dashboard";
 import Backups from "./server/Backups";
 import Console from "./server/Console";
@@ -13,6 +15,7 @@ import Files from "./server/Files";
 import Overview from "./server/Overview";
 import Players from "./server/Players";
 import Plugins from "./server/Plugins";
+import PumpkinPlugins from "./server/PumpkinPlugins";
 import Settings from "./server/Settings";
 
 export interface ServerTabProps {
@@ -22,32 +25,41 @@ export interface ServerTabProps {
 
 export default function ServerPage() {
   const { id } = useParams();
+  return id ? <ServerDetails key={id} id={id} /> : <Navigate to="/" replace />;
+}
+
+function ServerDetails({ id }: { id: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
+  const { state } = useLocation();
+  const navigationType = useNavigationType();
   const { advanced, reloadSystem } = useApp();
-  const [server, setServer] = useState<Server | null>(null);
-  const [gone, setGone] = useState(false);
-  const [run, busy] = useAction();
-
-  const reload = async () => {
-    try {
-      setServer((await get<{ server: Server }>(`/api/servers/${id}`)).server);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setGone(true);
-    }
-  };
-  usePoll(reload, 3000, [id]);
+  const errorText = useErrorText();
+  const { servers, pending, perform, reload, error } = useServers(id);
+  const server = servers?.[0];
+  const busy = !!pending[id];
+  const [updating, setUpdating] = useState<"online" | "offline">();
+  useEffect(() => {
+    if (server && !inTransition(server)) setUpdating(undefined);
+  }, [server]);
   usePoll(() => reloadSystem().catch(() => {}), 5000);
 
-  if (gone) return <Navigate to="/" replace />;
-  if (!server) return <main />;
+  if (error?.status === 404) return <Navigate to="/" replace />;
+  const warning = error && <div className="notice error" role="alert">{errorText(error)} {t("activity.retrying")}</div>;
+  if (!server) {
+    const initial = navigationType === "PUSH" && state?.activity;
+    return <main>{warning}{initial && inTransition(initial)
+      ? <ServerActivity server={initial} />
+      : !error && <p className="loading-text" role="status">{t("common.loading")}</p>}</main>;
+  }
 
-  const hasContent = supportsModrinth(server.type);
+  const pumpkin = server.type === "PUMPKIN";
+  const hasContent = pumpkin || supportsModrinth(server.type);
   const hasPlayers = isJavaMinecraft(server.type);
   const tabs: [string, string, boolean, typeof LayoutDashboard][] = [
     ["", t("tabs.overview"), true, LayoutDashboard],
     ["console", t("tabs.console"), true, Terminal],
-    ["plugins", server.type === "PAPER" || server.type === "FOLIA" ? t("tabs.plugins") : t("tabs.mods"), hasContent, Puzzle],
+    ["plugins", pumpkin || server.type === "PAPER" || server.type === "FOLIA" ? t("tabs.plugins") : t("tabs.mods"), hasContent, Puzzle],
     ["players", t("tabs.players"), hasPlayers, Users],
     ["domain", t("tabs.domain"), true, Globe],
     ["backups", t("tabs.backups"), true, Archive],
@@ -70,31 +82,33 @@ export default function ServerPage() {
           <div className="server-identity">
             <div className="row">
               <h1>{server.name}</h1>
-              <StatusPill status={server.status} progress={server.downloadProgress} />
+              <StatusPill status={server.status} />
             </div>
             {server.note && <p className="card-note">{server.note}</p>}
           </div>
           {up ? (
             <>
-              <button className="btn stone" disabled={busy || server.status !== "online"} onClick={() => run(() => post(`/api/servers/${id}/restart`)).then(reload)}>
+              <button className="btn stone" disabled={busy || server.status !== "online"} onClick={() => perform(id, "restart")}>
                 <RotateCw size={15} />{t("server.restart")}
               </button>
-              <button className="btn danger" disabled={busy || server.status === "stopping"} onClick={() => run(() => post(`/api/servers/${id}/stop`)).then(reload)}>
+              <button className="btn danger" disabled={busy || server.status === "stopping" || server.status === "downloading"} onClick={() => perform(id, "stop")}>
                 <Square size={13} fill="currentColor" />{t("server.stop")}
               </button>
               {advanced && server.status === "stopping" && (
-                <button className="btn danger" onClick={() => run(() => post(`/api/servers/${id}/kill`)).then(reload)}>
+                <button className="btn danger" disabled={busy} onClick={() => perform(id, "kill")}>
                   {t("server.kill")}
                 </button>
               )}
             </>
           ) : (
-            <button className="btn" disabled={busy} onClick={() => run(() => post(`/api/servers/${id}/start`)).then(reload)}>
+            <button className="btn" disabled={busy} onClick={() => perform(id, "start")}>
               <Play size={14} fill="currentColor" />{t("server.start")}
             </button>
           )}
         </div>
+        <ServerActivity server={server} updating={updating} />
       </header>
+      {warning}
 
       {server.problem && (server.status === "crashed" || server.status === "offline") ? (
         <div className="notice error">
@@ -126,12 +140,15 @@ export default function ServerPage() {
           <Routes>
             <Route index element={<Overview {...props} />} />
             <Route path="console" element={<Console {...props} />} />
-            {hasContent && <Route path="plugins" element={<Plugins {...props} />} />}
+            {hasContent && <Route path="plugins" element={pumpkin ? <PumpkinPlugins {...props} /> : <Plugins {...props} />} />}
             {hasPlayers && <Route path="players" element={<Players {...props} />} />}
             <Route path="domain" element={<Domain {...props} />} />
             <Route path="backups" element={<Backups {...props} />} />
             <Route path="files" element={<Files {...props} />} />
-            <Route path="settings" element={<Settings {...props} />} />
+            <Route path="settings" element={<Settings {...props} updating={!!updating} onUpdateImage={() => {
+              setUpdating(server.status === "online" ? "online" : "offline");
+              void perform(id, "update-image");
+            }} />} />
             <Route path="*" element={<Navigate to={`/servers/${id}`} replace />} />
           </Routes>
         </div>

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR } from "./config.js";
-import type { Runtime, ServerStats, ServerStatus } from "./runtime.js";
+import type { Runtime, ServerStats, ServerStatus, StartOptions } from "./runtime.js";
 import { dirSize, ensureDir, serverDir } from "./files.js";
 import { backupDir } from "./paths.js";
 import { defaultGameOptions, gameOf, isJavaMinecraft, isMinecraft, metaFor } from "./games.js";
@@ -207,7 +207,9 @@ export class Servers {
     if (input.start !== false) {
       try {
         await this.checkCanStart(s.id);
-        this.start(s.id).catch((e) => console.error(`[start] ${s.name}:`, e));
+        this.markStarting(s.id);
+        // Brand-new servers always check for the latest Docker image.
+        this.start(s.id, { pullLatest: true }).catch((e) => console.error(`[start] ${s.name}:`, e));
       } catch (e) {
         if (!(e instanceof HttpError)) throw e;
         // The server is created; tell the user why it could not start yet.
@@ -309,7 +311,12 @@ export class Servers {
     assertServerLimits(this.store.settings, s.memoryMB, s.cpus, s.type);
   }
 
-  async start(id: string) {
+  /** Immediately mark a server as starting so the UI never flashes "offline" before the async start kicks in. */
+  markStarting(id: string) {
+    this.setLive(id, { status: "starting" });
+  }
+
+  async start(id: string, opts?: StartOptions) {
     const s = this.get(id);
     await this.exclusive(id, async () => {
       assertServerLimits(this.store.settings, s.memoryMB, s.cpus, s.type);
@@ -317,7 +324,7 @@ export class Servers {
       await this.syncServicePorts(id);
       this.setLive(id, { status: "starting" });
       try {
-        await this.runtime.start(s);
+        await this.runtime.start(s, opts);
       } catch (e) {
         this.setLive(id, { status: "offline" });
         if ((e as { statusCode?: number }).statusCode === 500 && /port is already allocated|address already in use/i.test(String(e))) {
@@ -328,6 +335,26 @@ export class Servers {
       if (this.store.settings.network.upnp) this.openRouterPorts(s);
     });
     await this.balanceCpu();
+  }
+
+  /** Pull the latest Docker image for this server and restart it if it was running. */
+  async updateImage(id: string) {
+    const s = this.get(id);
+    if (!this.runtime.pullLatest) throw new HttpError(400, "bad_request");
+    const wasRunning = await this.runtime.isRunning(id);
+    await this.exclusive(id, async () => {
+      this.setLive(id, { status: "downloading" });
+      await this.runtime.pullLatest!(s);
+      if (wasRunning) {
+        this.setLive(id, { status: "stopping" });
+        await this.runtime.stop(id).catch(() => {});
+        this.setLive(id, { status: "starting" });
+        await this.runtime.start(s);
+      } else {
+        this.setLive(id, { status: "offline" });
+      }
+    });
+    if (wasRunning) await this.balanceCpu();
   }
 
   /** Port an extra port is reachable on: Docker publishes it under hostPort, a plain process only has its own. */
@@ -551,6 +578,7 @@ export class Servers {
       protocol: meta.protocol,
       supportsNative: meta.supportsNative,
       status: this.runtime.pulling.has(s.id) ? "downloading" : (live?.status ?? "offline"),
+      stage: this.runtime.stage?.get(s.id) ?? null,
       downloadProgress: this.runtime.pulling.get(s.id),
       problem: this.runtime.problem?.(s.id) ?? null,
       stats: live?.stats ?? null,

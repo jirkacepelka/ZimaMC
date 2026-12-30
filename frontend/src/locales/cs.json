@@ -313,8 +313,9 @@
     "settings": "Nastavení"
   },
   "overview": {
-    "pumpkinBadge": "⚡ Běží na Pumpkin (Rust) — nativní strojový kód bez režie Javy a bez GC záseků.",
+    "pumpkinBadge": "Běží na Pumpkin (Rust) — nativní strojový kód bez režie Javy a bez GC záseků.",
     "joinTitle": "Jak se připojit",
+    "joinOffline": "Server je teď vypnutý. Spusť ho, aby se hráči mohli připojit.",
     "domain": "Tvoje doména",
     "tunnel": "Adresa tunelu",
     "internet": "Z internetu",
@@ -328,6 +329,16 @@
   },
   "console": {
     "offline": "Server je vypnutý. Spusť ho a uvidíš tu jeho výpis.",
+    "crashed": "Server spadl. Podívej se na výpis výše nebo ho zkus spustit znovu.",
+    "connecting": "Připojuji se ke konzoli…",
+    "reconnecting": "Znovu se připojuji ke konzoli…",
+    "activity": {
+      "preparing": "Připravuji soubory a konfiguraci serveru…",
+      "pulling": "Stahuji nejnovější image serveru…",
+      "creating": "Vytvářím kontejner serveru…",
+      "starting": "Spouštím server, čekám na výpis konzole…",
+      "stopping": "Ukládám svět a vypínám server…"
+    },
     "waiting": "Čekám na server…",
     "placeholder": "Napiš příkaz, např. say Ahoj",
     "needsOnline": "Příkazy fungují, když server běží",
@@ -585,6 +596,10 @@
     }
   },
   "settings": {
+    "image": "Image serveru",
+    "imageHint": "Stáhne nejnovější Docker image pro tento server. Pokud server běží, automaticky se restartuje.",
+    "updateImage": "Aktualizovat image",
+    "updatingImage": "Aktualizuji image…",
     "general": "Obecné",
     "name": "Název serveru",
     "motd": "Zpráva v seznamu serverů",
@@ -718,7 +733,51 @@
     "forge_install_failed": "Instalace Forge selhala. Podrobnosti najdeš v konzoli.",
     "java_start_failed": "Javu se nepodařilo spustit. Zkus server spustit znovu.",
     "java_download_failed": "Javu se nepodařilo stáhnout. Zkontroluj připojení k internetu.",
-    "docker_required_for_game": "Hra {{game}} vyžaduje ke spuštění Docker (ZimaOS nebo Docker Desktop na Windows)."
+    "docker_required_for_game": "Hra {{game}} vyžaduje ke spuštění Docker (ZimaOS nebo Docker Desktop na Windows).",
+    "invalid_wasm_plugin": "Pluginy pro Pumpkin musí být soubory .wasm.",
+    "invalid_url": "Zadej platnou https:// adresu souboru .wasm."
+  },
+  "activity": {
+    "label": "Průběh akce serveru",
+    "retrying": "Zkouším znovu automaticky…",
+    "title": {
+      "preparing": "Připravuji server…",
+      "pulling": "Stahuji image serveru…",
+      "files": "Stahuji soubory serveru…",
+      "creating": "Vytvářím kontejner…",
+      "starting": "Spouštím server…",
+      "stopping": "Vypínám server…"
+    },
+    "steps": {
+      "preparing": "Příprava",
+      "pulling": "Stahování",
+      "creating": "Kontejner",
+      "starting": "Start",
+      "stopping": "Vypínání"
+    },
+    "detail": {
+      "preparing": "Zapisuji konfiguraci a připravuji složky serveru.",
+      "pulling": "Stahuji nejnovější image serveru. První stažení může trvat zhruba minutu.",
+      "files": "Stahuji běhové prostředí a soubory serveru. Pro každou verzi se to děje jen jednou.",
+      "creating": "Nastavuji limity kontejneru, porty a připojená úložiště.",
+      "starting": "Server startuje a načítá svět. Výpis konzole se za chvilku objeví.",
+      "stopping": "Bezpečně ukládám svět a ukončuji server.",
+      "update_online": "Stahuji nejnovější image — jakmile bude hotovo, server se sám restartuje.",
+      "update_offline": "Stahuji nejnovější image na pozadí. Až doběhne, můžeš server spustit."
+    }
+  },
+  "pumpkin": {
+    "title": "Pumpkin pluginy (.wasm)",
+    "intro": "Pumpkin používá sandboxované WebAssembly (.wasm) pluginy ze složky plugins/ místo klasických Java .jar pluginů.",
+    "market": "Otevřít Pumpkin Market",
+    "upload": "Nahrát .wasm plugin",
+    "urlLabel": "Přímý HTTPS odkaz na .wasm plugin",
+    "urlPlaceholder": "https://example.com/muj-plugin.wasm",
+    "installUrl": "Nainstalovat z URL",
+    "hint": "Po přidání nebo odebrání pluginů server restartuj, aby je Pumpkin načetl.",
+    "installedTitle": "Nainstalované .wasm pluginy",
+    "none": "Zatím tu nejsou žádné .wasm pluginy. Nahraj soubor výše nebo projdi Pumpkin Market.",
+    "uploaded": "Plugin nahrán."
   },
   "details": {
     "about": "Popis",

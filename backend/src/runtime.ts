@@ -2,6 +2,12 @@ import type { Readable } from "node:stream";
 import type { ServerConfig } from "./store.js";
 
 export type ServerStatus = "offline" | "downloading" | "starting" | "online" | "stopping" | "crashed";
+export type ServerStage = "preparing" | "pulling" | "creating" | "starting" | "stopping";
+
+export interface StartOptions {
+  /** Force checking/pulling the latest Docker image even if an older local copy exists. */
+  pullLatest?: boolean;
+}
 
 export interface ServerStats {
   cpuPercent: number;
@@ -22,11 +28,14 @@ export interface Runtime {
   readonly mapsPorts: boolean;
   /** Downloads before a start (image, Java, server jar), by server id, with 0-100 progress. */
   pulling: Map<string, number>;
+  /** Current lifecycle stage while downloading/starting/stopping, for UI progress indicators. */
+  stage?: Map<string, ServerStage>;
 
   info(): Promise<{ MemTotal: number; NCPU: number }>;
   status(id: string): Promise<ServerStatus>;
   isRunning(id: string): Promise<boolean>;
-  start(s: ServerConfig): Promise<void>;
+  start(s: ServerConfig, opts?: StartOptions): Promise<void>;
+  pullLatest?(s: ServerConfig): Promise<void>;
   setCpus(id: string, cpus: number): Promise<void>;
   stop(id: string): Promise<void>;
   kill(id: string): Promise<void>;

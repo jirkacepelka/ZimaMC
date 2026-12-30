@@ -1,9 +1,10 @@
-import { ArrowRight, Check } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, Check, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { formatMB, get, post, type GameId, type Server, type ServerType } from "../api";
 import { ChunkyPlanner } from "../components/ChunkyPlanner";
+import { ProgressBar } from "../components/ServerActivity";
 import { StoragePicker, useStorage } from "../components/StoragePicker";
 import {
   ACCENTS,
@@ -72,6 +73,10 @@ export default function NewServer() {
   const [port, setPort] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    feedback.current?.scrollIntoView({ block: "nearest" });
+  }, [busy, error]);
 
   const type: ServerType =
     game === "minecraft"
@@ -108,14 +113,16 @@ export default function NewServer() {
       setVersionError("");
       return;
     }
+    let active = true;
     setVersions(null);
+    setVersion("");
     setVersionError("");
     get<{ versions: string[] }>(`/api/versions/${type}`)
       .then((r) => {
-        setVersions(r.versions);
-        setVersion("");
+        if (active) setVersions(r.versions);
       })
-      .catch((e) => setVersionError(errorText(e)));
+      .catch((e) => { if (active) setVersionError(errorText(e)); });
+    return () => { active = false; };
   }, [type, errorText]);
 
   useEffect(() => setCpus(Math.min(2, maxCpu)), [maxCpu]);
@@ -183,10 +190,10 @@ export default function NewServer() {
       } else {
         toast(t("newServer.created"));
       }
-      nav(`/servers/${r.server.id}/console`);
+      const { id, status, stage, downloadProgress } = r.server;
+      nav(`/servers/${id}/console`, { state: { activity: { status, stage, downloadProgress } } });
     } catch (e) {
       setError(errorText(e));
-    } finally {
       setBusy(false);
     }
   };
@@ -197,6 +204,17 @@ export default function NewServer() {
     t("newServer.stepSize"),
     ...(worldStep ? [t("newServer.stepWorld")] : []),
   ];
+
+  const feedbackPanel = busy ? (
+    <div className="stack-sm" ref={feedback}>
+      <div className="row" role="status">
+        <LoaderCircle className="spin" size={17} />
+        <strong>{t("newServer.creating")}</strong>
+        <span className="muted">{t(worldStep && chunky ? "newServer.preparingWorld" : "newServer.preparing")}</span>
+      </div>
+      <ProgressBar label={t("newServer.creating")} />
+    </div>
+  ) : error && <div ref={feedback} role="alert" className="notice error">{error}</div>;
 
   return (
     <main className="narrow wizard">
@@ -562,8 +580,8 @@ export default function NewServer() {
               .
             </p>
           )}
-          {error && <p className="error-text">{error}</p>}
-          <div className="row">
+          {!worldStep && feedbackPanel}
+          <div className="row" hidden={busy}>
             <button className="btn stone" onClick={() => setStep(2)}>
               {t("common.back")}
             </button>
@@ -574,7 +592,7 @@ export default function NewServer() {
               </button>
             ) : (
               <button className="btn big" disabled={busy || !playersOk} onClick={create}>
-                {busy ? t("newServer.creating") : t("newServer.create")}
+                {t("newServer.create")}
               </button>
             )}
           </div>
@@ -596,14 +614,14 @@ export default function NewServer() {
             </button>
           </div>
           {chunky && <ChunkyPlanner type={type} cpus={cpus} storage={where} radius={radius} onChange={setRadius} />}
-          {error && <p className="error-text">{error}</p>}
-          <div className="row">
+          {feedbackPanel}
+          <div className="row" hidden={busy}>
             <button className="btn stone" onClick={() => setStep(3)}>
               {t("common.back")}
             </button>
             <div className="spacer" />
             <button className="btn big" disabled={busy || chunky === null || (chunky && !radius)} onClick={create}>
-              {busy ? t("newServer.creating") : t("newServer.create")}
+              {t("newServer.create")}
             </button>
           </div>
         </div>
