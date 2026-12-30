@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough, type Readable } from "node:stream";
 import { DATA_DIR } from "../config.js";
+import { gameOf, isRustMinecraft, metaFor, writePumpkinConfig } from "../games.js";
 import { plainText } from "../minecraft.js";
 import { serverDir } from "../paths.js";
 import { ping } from "../ping.js";
@@ -53,8 +54,8 @@ const STOP_TIMEOUT_MS = 90_000;
 /** A crashed server is started again this many times, like Docker's on-failure restart policy. */
 const MAX_RESTARTS = 3;
 
-/** "Done (12.345s)! For help, type "help"" — the server is ready for players. */
-const DONE = /\bDone \(\d+[.,]\d+s\)!/;
+/** "Done (12.345s)! For help, type "help"" — Java MC ready; Pumpkin prints "Started server" / "Listening on". */
+const DONE = /\bDone \(\d+[.,]\d+s\)!|Started server|Listening on\s+0\.0\.0\.0/i;
 
 export interface NativeOptions {
   /** Java executable for a major version. Default: download Eclipse Temurin. */
@@ -262,8 +263,33 @@ export class NativeRuntime implements Runtime {
     return this.problems.get(id);
   }
 
+  private pumpkinBinary(version: string) {
+    const exe = process.platform === "win32" ? "pumpkin.exe" : "pumpkin";
+    const asset =
+      process.platform === "win32"
+        ? os.arch() === "arm64"
+          ? "pumpkin-ARM64-Windows.exe"
+          : "pumpkin-X64-Windows.exe"
+        : process.platform === "darwin"
+          ? os.arch() === "arm64"
+            ? "pumpkin-ARM64-macOS"
+            : "pumpkin-X64-macOS"
+          : os.arch() === "arm64"
+            ? "pumpkin-ARM64-Linux"
+            : "pumpkin-X64-Linux";
+    const tag = version && version !== "latest" ? `download/${encodeURIComponent(version)}` : "latest/download";
+    const safeTag = (version || "latest").replace(/[^A-Za-z0-9._+-]/g, "_");
+    return {
+      file: path.join(RUNTIME_DIR, "pumpkin", safeTag, exe),
+      url: `https://github.com/Pumpkin-MC/Pumpkin/releases/${tag}/${asset}`,
+    };
+  }
+
   private async prepareAndLaunch(s: ServerConfig) {
     this.problems.delete(s.id);
+    if (!metaFor(s.type).supportsNative) {
+      throw new HttpError(400, "docker_required_for_game", { game: gameOf(s.type) });
+    }
     if (!(await portFree(s.port))) {
       this.problems.set(s.id, { code: "port_in_use", params: { port: s.port } });
       this.emit(s.id, `[ZimaMC] Port ${s.port} is used by another program (another Minecraft server, or Docker Desktop with servers of an older ZimaMC). Close it, or choose another port in Settings.`);
@@ -276,6 +302,26 @@ export class NativeRuntime implements Runtime {
     file.on("error", () => this.consoleFiles.delete(s.id));
     this.consoleFiles.set(s.id, file);
     this.emit(s.id, `[ZimaMC] Starting ${s.name}…`);
+
+    if (isRustMinecraft(s.type)) {
+      const { file: bin, url } = this.pumpkinBinary(s.version);
+      this.pulling.set(s.id, 0);
+      try {
+        if (!fs.existsSync(bin)) {
+          this.emit(s.id, `[ZimaMC] Downloading Pumpkin (Rust Minecraft server, ${s.version})…`);
+          await downloadTo(url, bin, { onProgress: (pct) => this.pulling.set(s.id, pct) });
+          if (process.platform !== "win32") await fsp.chmod(bin, 0o755);
+        }
+        await writePumpkinConfig(dir, s, s.port);
+      } catch (e) {
+        this.emit(s.id, `[ZimaMC] Could not prepare Pumpkin: ${e instanceof HttpError ? e.code : (e as Error).message}`);
+        throw e;
+      } finally {
+        this.pulling.delete(s.id);
+      }
+      await this.launch(s, bin, [], 0, true);
+      return;
+    }
 
     let java: string;
     let args: string[];
@@ -295,20 +341,20 @@ export class NativeRuntime implements Runtime {
     } finally {
       this.pulling.delete(s.id);
     }
-    await this.launch(s, java, args, 0);
+    await this.launch(s, java, args, 0, false);
   }
 
-  private async launch(s: ServerConfig, java: string, args: string[], restarts: number) {
+  private async launch(s: ServerConfig, executable: string, args: string[], restarts: number, rawBinary = false) {
     const dir = serverDir(s.id);
     const rconInfo = { port: await freePort(), password: crypto.randomBytes(18).toString("base64url") };
-    await writeServerFiles(dir, managedProperties(s, rconInfo));
-    const newWorldDirs = (await worldDirs(dir)).filter((d) => !fs.existsSync(d));
+    if (!rawBinary) await writeServerFiles(dir, managedProperties(s, rconInfo));
+    const newWorldDirs = rawBinary ? [] : (await worldDirs(dir)).filter((d) => !fs.existsSync(d));
 
-    const jvm = jvmArgs(s);
+    const spawnArgs = rawBinary ? args : [...jvmArgs(s), ...args, "nogui"];
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const [k, v] of Object.entries(s.advanced.extraEnv ?? {})) if (/^[A-Z_][A-Z0-9_]*$/.test(k)) env[k] = String(v);
 
-    const child = spawn(java, [...jvm, ...args, "nogui"], { cwd: dir, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(executable, spawnArgs, { cwd: dir, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     const pid = child.pid;
     if (!pid) {
       await new Promise((r) => child.once("error", r));
@@ -382,7 +428,7 @@ export class NativeRuntime implements Runtime {
         this.emit(s.id, `[ZimaMC] Starting it again (${p.restarts + 1}/${MAX_RESTARTS})…`);
         setTimeout(() => {
           if (this.procs.get(s.id) !== p || p.stopping) return;
-          this.launch(s, java, args, p.restarts + 1).catch((e) => this.emit(s.id, `[ZimaMC] ${(e as Error).message}`));
+          this.launch(s, executable, args, p.restarts + 1, rawBinary).catch((e) => this.emit(s.id, `[ZimaMC] ${(e as Error).message}`));
         }, 5_000);
       }
     });
@@ -445,8 +491,8 @@ export class NativeRuntime implements Runtime {
   async rcon(id: string, command: string) {
     const p = this.procs.get(id);
     if (!p || !(await this.isRunning(id))) throw new HttpError(409, "server_offline");
-    if (p.status !== "online") {
-      // RCON opens only once the server is ready; until then type into its console.
+    if (p.status !== "online" || !metaFor(p.config.type).supportsRcon) {
+      // RCON opens only once the server is ready (and Pumpkin uses stdin console).
       p.child.stdin?.write(command + "\n");
       return "";
     }

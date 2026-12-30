@@ -1,9 +1,11 @@
 import os from "node:os";
 import fs from "node:fs";
-import { HttpError, type ServerConfig, type Settings } from "./store.js";
+import { metaFor } from "./games.js";
+import { HttpError, type ServerConfig, type ServerType, type Settings } from "./store.js";
 
-/** Memory the container gets on top of the Java heap (metaspace, threads, native libs). */
-export function containerMemoryMB(heapMB: number) {
+/** Memory the container gets on top of the game's configured heap/limit. */
+export function containerMemoryMB(heapMB: number, type?: ServerType) {
+  if (type) return heapMB + metaFor(type).memoryOverheadMB(heapMB);
   return heapMB + Math.max(512, Math.round(heapMB * 0.25));
 }
 
@@ -44,7 +46,7 @@ export function defaultLimits(host: HostInfo) {
 
 export function reserved(servers: ServerConfig[]) {
   return servers.reduce(
-    (acc, s) => ({ memoryMB: acc.memoryMB + containerMemoryMB(s.memoryMB), cpus: acc.cpus + s.cpus }),
+    (acc, s) => ({ memoryMB: acc.memoryMB + containerMemoryMB(s.memoryMB, s.type), cpus: acc.cpus + s.cpus }),
     { memoryMB: 0, cpus: 0 },
   );
 }
@@ -65,12 +67,14 @@ export function effectiveCpus(running: Pick<ServerConfig, "id" | "cpus">[], glob
 }
 
 /** Validate a single server's own limits against the global cap and sane bounds. */
-export function assertServerLimits(settings: Settings, memoryMB: number, cpus: number) {
-  if (!Number.isFinite(memoryMB) || memoryMB < 512) throw new HttpError(400, "memory_too_low");
+export function assertServerLimits(settings: Settings, memoryMB: number, cpus: number, type?: ServerType) {
+  const minMem = type ? metaFor(type).minMemoryMB : 512;
+  if (!Number.isFinite(memoryMB) || memoryMB < minMem) throw new HttpError(400, "memory_too_low");
   if (!Number.isFinite(cpus) || cpus < 0.25) throw new HttpError(400, "cpu_too_low");
   const lim = settings.limits;
-  if (lim.memoryMB > 0 && containerMemoryMB(memoryMB) > lim.memoryMB) {
-    throw new HttpError(400, "limit_memory", { need: containerMemoryMB(memoryMB), free: lim.memoryMB });
+  const need = containerMemoryMB(memoryMB, type);
+  if (lim.memoryMB > 0 && need > lim.memoryMB) {
+    throw new HttpError(400, "limit_memory", { need, free: lim.memoryMB });
   }
   if (lim.cpus > 0 && cpus > lim.cpus) throw new HttpError(400, "limit_cpu", { need: cpus, free: lim.cpus });
 }

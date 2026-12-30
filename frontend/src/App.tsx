@@ -1,29 +1,83 @@
-import { useCallback, useEffect, useState } from "react";
+import { Activity, CirclePlus, Cpu, Globe, HardDrive, LogOut, MemoryStick, Menu, Monitor, Server, Settings, SlidersHorizontal, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { get, post, put, type SystemInfo } from "./api";
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { formatBytes, formatMB, get, post, put, type ColorSchemePref, type SystemInfo, type ThemeId } from "./api";
 import { languages, setLanguage } from "./i18n";
+import { applyTheme, initThemeSync, type Appearance } from "./theme";
 import Dashboard from "./pages/Dashboard";
-import GlobalSettings from "./pages/GlobalSettings";
 import { Login, Setup } from "./pages/Auth";
-import NewServer from "./pages/NewServer";
-import ServerPage from "./pages/ServerPage";
-import { AppContext } from "./ui";
+import { AppContext, Brand, Meter, useAction } from "./ui";
+
+const NewServer = lazy(() => import("./pages/NewServer"));
+const ServerPage = lazy(() => import("./pages/ServerPage"));
+const GlobalSettings = lazy(() => import("./pages/GlobalSettings"));
 
 type Phase = "loading" | "setup" | "login" | "limits" | "ready" | "error";
+
+function SystemUsage({ system }: { system: SystemInfo }) {
+  const { t } = useTranslation();
+  const { usage, host } = system;
+  const memory = usage.limits.memoryMB || host.memoryMB;
+  const cores = usage.limits.cpus || host.cpus;
+
+  return (
+    <section className="sys-widget">
+      <h2><Activity size={16} />{t("dashboard.systemStatus")}</h2>
+      <div className="stack-sm" title={t("dashboard.reserved", { mem: formatMB(usage.reserved.memoryMB) })}>
+        <div className="sys-row">
+          <MemoryStick size={16} /> RAM
+          <span className="num">{formatMB(usage.used.memoryMB)} <span className="muted">/ {formatMB(memory)}</span></span>
+        </div>
+        <Meter label={t("dashboard.memory")} value={usage.used.memoryMB} max={memory} reserve={usage.reserved.memoryMB} />
+      </div>
+      <div className="stack-sm" title={t("dashboard.cpu", { cores, total: host.cpus })}>
+        <div className="sys-row">
+          <Cpu size={16} /> CPU
+          <span className="num">{Math.round(usage.used.cpuPercent / cores)}%</span>
+        </div>
+        <Meter label="CPU" value={usage.used.cpuPercent} max={cores * 100} />
+      </div>
+      <div className="sys-row" title={t("dashboard.diskHint")}>
+        <HardDrive size={16} /> {t("dashboard.diskShort")}
+        <span className="num">{formatBytes(usage.diskBytes)}</span>
+      </div>
+      {system.docker && system.platform === "win32" && (
+        <p className="host-tip">
+          <Monitor size={15} />
+          {t(system.runtime === "native" ? "windows.stayOnApp" : "windows.stayOn")}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export default function App() {
   const { t, i18n } = useTranslation();
   const [phase, setPhase] = useState<Phase>("loading");
   const [system, setSystem] = useState<SystemInfo | null>(null);
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  const [save] = useAction();
+  const [pending, setPending] = useState<Appearance | null>(null);
+  const writes = useRef(Promise.resolve());
+  const request = useRef(0);
+  const applied = useRef(0);
+
   const reloadSystem = useCallback(async () => {
-    setSystem(await get<SystemInfo>("/api/system"));
+    const id = ++request.current;
+    const info = await get<SystemInfo>("/api/system");
+    if (id > applied.current) {
+      applied.current = id;
+      setSystem(info);
+    }
   }, []);
 
   const boot = useCallback(async () => {
     try {
-      const s = await get<{ setUp: boolean; loggedIn: boolean; language: string }>("/api/status");
+      const s = await get<{ setUp: boolean; loggedIn: boolean; language: string; theme?: ThemeId; colorScheme?: ColorSchemePref }>("/api/status");
+      if (s.theme) applyTheme(s.theme, s.colorScheme ?? "system");
       if (!s.setUp) return setPhase("setup");
       if (!s.loggedIn) return setPhase("login");
       await reloadSystem();
@@ -33,6 +87,8 @@ export default function App() {
     }
   }, [reloadSystem]);
 
+  useEffect(() => initThemeSync(), []);
+
   useEffect(() => {
     void boot();
     const onLogout = () => setPhase("login");
@@ -40,13 +96,35 @@ export default function App() {
     return () => window.removeEventListener("zimamc:logout", onLogout);
   }, [boot]);
 
-  // The saved language on the server wins over the browser's on a new device.
+  const theme = pending?.theme ?? system?.settings.theme ?? "zimaos";
+  const colorScheme = pending?.colorScheme ?? system?.settings.colorScheme ?? "system";
+  useLayoutEffect(() => {
+    if (phase === "ready" || phase === "limits") applyTheme(theme, colorScheme);
+  }, [theme, colorScheme, phase]);
+
+  // Keep the latest preview visible while earlier writes finish in order.
+  const changeAppearance = (next: Appearance) => {
+    setPending(next);
+    writes.current = writes.current.then(async () => {
+      await save(async () => {
+        await put("/api/settings", next);
+        await reloadSystem();
+      });
+      setPending(current => current === next ? null : current);
+    });
+  };
+
   useEffect(() => {
     const lang = system?.settings.language;
-    if (lang && lang !== i18n.language && languages.some((l) => l.code === lang)) setLanguage(lang);
-  }, [system?.settings.language, i18n.language]);
+    if (lang && languages.some((l) => l.code === lang)) setLanguage(lang);
+  }, [system?.settings.language]);
 
-  if (phase === "loading") return <div className="auth" />;
+  useEffect(() => {
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  if (phase === "loading" || (phase === "ready" && !system)) return <div className="auth" />;
   if (phase === "error")
     return (
       <div className="auth">
@@ -61,76 +139,99 @@ export default function App() {
     );
   if (phase === "setup") return <Setup onDone={() => reloadSystem().then(() => setPhase("limits"))} />;
   if (phase === "login") return <Login onDone={() => void boot()} />;
-  // `key` makes this a fresh component, so its sliders start from the suggested values.
   if (phase === "limits" && system) return <Setup key="limits" limitsOnly system={system} onDone={() => reloadSystem().then(() => setPhase("ready"))} />;
 
   const advanced = Boolean(system?.settings.showAdvanced);
-
   return (
     <AppContext.Provider value={{ system, reloadSystem, advanced }}>
-      <header className="nav">
-        <Link to="/" className="logo">
-          <i aria-hidden="true" />
-          ZimaMC
-        </Link>
-        <nav className="tabs">
-          <NavLink to="/" end className={({ isActive }) => `tab${isActive ? " active" : ""}`}>
-            {t("nav.servers")}
-          </NavLink>
-          <NavLink to="/new" className={({ isActive }) => `tab${isActive ? " active" : ""}`}>
-            {t("nav.newServer")}
-          </NavLink>
-          <NavLink to="/settings" className={({ isActive }) => `tab${isActive ? " active" : ""}`}>
-            {t("nav.settings")}
-          </NavLink>
-        </nav>
-        <div className="spacer" />
-        <label className="check" title={t("nav.advancedHint")}>
-          <input
-            type="checkbox"
-            checked={advanced}
-            onChange={async (e) => {
-              await put("/api/settings", { showAdvanced: e.target.checked });
-              await reloadSystem();
-            }}
-          />
-          <span className="hint" style={{ color: "var(--fg)" }}>
-            {t("nav.advanced")}
-          </span>
-        </label>
-        <select
-          aria-label={t("nav.language")}
-          value={i18n.language}
-          style={{ width: "auto", padding: "4px 8px" }}
-          onChange={async (e) => {
-            setLanguage(e.target.value);
-            await put("/api/settings", { language: e.target.value }).catch(() => {});
-          }}
-        >
-          {languages.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-        <button
-          className="link"
-          onClick={async () => {
-            await post("/api/logout").catch(() => {});
-            setPhase("login");
-          }}
-        >
-          {t("nav.logout")}
-        </button>
-      </header>
-      <div className="grass" aria-hidden="true" />
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/new" element={<NewServer />} />
-        <Route path="/servers/:id/*" element={<ServerPage />} />
-        <Route path="/settings" element={<GlobalSettings />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <div className="shell">
+        <aside className={`nav${menuOpen ? " expanded" : ""}`}>
+          <div className="nav-brand">
+            <Link to="/" onClick={() => setMenuOpen(false)}><Brand /></Link>
+            {system?.version && <span className="nav-version">v{system.version}</span>}
+            <button className="menu-toggle btn stone" aria-label={t("nav.menu")} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+          </div>
+          <nav className="tabs" onClick={() => setMenuOpen(false)}>
+            <NavLink to="/" end className={`tab${pathname.startsWith("/servers/") ? " active" : ""}`}>
+              <Server size={17} />{t("nav.servers")}
+            </NavLink>
+            <NavLink to="/new" className="tab">
+              <CirclePlus size={17} />{t("nav.newServer")}
+            </NavLink>
+            <NavLink to="/settings" className="tab">
+              <Settings size={17} />{t("nav.settings")}
+            </NavLink>
+          </nav>
+          {system && <SystemUsage system={system} />}
+          <div className="spacer" />
+          <div className="nav-controls">
+            <label className="check" title={t("nav.advancedHint")}>
+              <SlidersHorizontal size={16} />
+              <span>{t("nav.advanced")}</span>
+              <input
+                role="switch"
+                type="checkbox"
+                checked={advanced}
+                onChange={async (e) => {
+                  const showAdvanced = e.target.checked;
+                  await save(async () => {
+                    await put("/api/settings", { showAdvanced });
+                    await reloadSystem();
+                  });
+                }}
+              />
+            </label>
+            <div className="nav-footer-row">
+              <Globe size={16} />
+              <select
+                className="nav-select"
+                aria-label={t("nav.language")}
+                value={i18n.language}
+                onChange={async (e) => {
+                  const language = e.target.value;
+                  setLanguage(language);
+                  await save(async () => {
+                    await put("/api/settings", { language });
+                    await reloadSystem();
+                  });
+                }}
+              >
+                {languages.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="link"
+                onClick={async () => {
+                  await post("/api/logout").catch(() => {});
+                  setPhase("login");
+                }}
+              >
+                <LogOut size={15} />{t("nav.logout")}
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div className="shell-main">
+          <div className="shell-canvas">
+            <div className="grass" aria-hidden="true" />
+            <Suspense fallback={<main className="loading-text">{t("common.loading")}</main>}>
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/new" element={<NewServer />} />
+                <Route path="/servers/:id/*" element={<ServerPage />} />
+                <Route path="/settings" element={<GlobalSettings theme={theme} colorScheme={colorScheme} onAppearanceChange={changeAppearance} />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </div>
+        </div>
+      </div>
     </AppContext.Provider>
   );
 }

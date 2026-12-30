@@ -1,9 +1,9 @@
 import Docker from "dockerode";
 import path from "node:path";
 import { PassThrough, type Readable } from "node:stream";
-import { CONTAINER_PREFIX, IS_WINDOWS, MC_IMAGE, PLAYIT_IMAGE, toHostPath } from "./config.js";
-import { serverDir } from "./paths.js";
-import { containerEnv, imageTag, plainText } from "./minecraft.js";
+import { CONTAINER_PREFIX, IS_WINDOWS, PLAYIT_IMAGE } from "./config.js";
+import { dockerSpec } from "./games.js";
+import { plainText } from "./minecraft.js";
 import { containerMemoryMB } from "./resources.js";
 import type { Runtime, ServerStats, ServerStatus } from "./runtime.js";
 import type { ServerConfig } from "./store.js";
@@ -78,7 +78,7 @@ export class DockerManager implements Runtime {
     if (st.Running) {
       if (this.stopping.has(id)) return "stopping";
       const health = st.Health?.Status;
-      return health === "healthy" ? "online" : "starting";
+      return !health || health === "healthy" ? "online" : "starting";
     }
     if (st.ExitCode && st.ExitCode !== 0 && st.ExitCode !== 143 && !this.stopping.has(id)) return "crashed";
     return "offline";
@@ -91,31 +91,30 @@ export class DockerManager implements Runtime {
 
   /** (Re)create the server container from its current configuration and start it. */
   async start(s: ServerConfig) {
-    const image = `${MC_IMAGE}:${imageTag(s)}`;
-    if (!(await this.hasImage(image))) {
+    const spec = dockerSpec(s);
+    if (spec.prepare) await spec.prepare();
+    if (!(await this.hasImage(spec.image))) {
       this.pulling.set(s.id, 0);
       try {
-        await this.pull(image, (p) => this.pulling.set(s.id, p));
+        await this.pull(spec.image, (p) => this.pulling.set(s.id, p));
       } finally {
         this.pulling.delete(s.id);
       }
     }
     await this.remove(s.id);
-    const memBytes = containerMemoryMB(s.memoryMB) * 1024 * 1024;
+    const memBytes = containerMemoryMB(s.memoryMB, s.type) * 1024 * 1024;
     const c = await this.docker.createContainer({
       name: containerName(s.id),
-      Image: image,
-      Env: Object.entries(containerEnv(s)).map(([k, v]) => `${k}=${v}`),
-      Labels: { "zimamc.server": s.id, "zimamc.name": s.name },
-      ExposedPorts: Object.fromEntries([["25565/tcp", {}], ...(s.extraPorts ?? []).map((p) => [`${p.containerPort}/${p.protocol}`, {}])]),
+      Image: spec.image,
+      Env: Object.entries(spec.env).map(([k, v]) => `${k}=${v}`),
+      Labels: { "zimamc.server": s.id, "zimamc.name": s.name, "zimamc.type": s.type },
+      ExposedPorts: spec.exposedPorts,
       Tty: false,
       OpenStdin: true,
       HostConfig: {
-        Binds: [`${toHostPath(serverDir(s.id))}:/data`],
-        PortBindings: Object.fromEntries([
-          ["25565/tcp", [{ HostPort: String(s.port) }]],
-          ...(s.extraPorts ?? []).map((p) => [`${p.containerPort}/${p.protocol}`, [{ HostPort: String(p.hostPort) }]]),
-        ]),
+        Binds: spec.binds,
+        PortBindings: spec.portBindings,
+        ...(spec.capAdd ? { CapAdd: spec.capAdd } : {}),
         Memory: memBytes,
         MemorySwap: memBytes,
         NanoCpus: Math.round(s.cpus * 1e9),

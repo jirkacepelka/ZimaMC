@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { del, formatMB, get, patch, type Properties, type Server } from "../../api";
 import { PortsEditor } from "../../components/PortsEditor";
 import { StoragePanel } from "../../components/StoragePanel";
+import { ACCENTS, isJavaMinecraft, isMinecraft, minMemoryForType } from "../../games";
 import { Confirm, Expert, useAction, useApp, useToast } from "../../ui";
 import type { ServerTabProps } from "../ServerPage";
 
@@ -14,7 +15,10 @@ export default function Settings({ server, reload }: ServerTabProps) {
   const { system } = useApp();
   const [run, busy] = useAction();
   const [name, setName] = useState(server.name);
+  const [note, setNote] = useState(server.note ?? "");
+  const [accent, setAccent] = useState(server.accent ?? "");
   const [props, setProps] = useState<Properties>(server.properties);
+  const [gameOpts, setGameOpts] = useState<Record<string, string | number | boolean>>(server.gameOptions ?? {});
   const [memoryMB, setMemoryMB] = useState(server.memoryMB);
   const [cpus, setCpus] = useState(server.cpus);
   const [port, setPort] = useState(String(server.port));
@@ -31,16 +35,22 @@ export default function Settings({ server, reload }: ServerTabProps) {
   const [deleting, setDeleting] = useState(false);
   const [keepFiles, setKeepFiles] = useState(false);
 
+  const mc = isMinecraft(server.type);
+  const javaMc = isJavaMinecraft(server.type);
+
   useEffect(() => {
+    if (!mc) return;
     get<{ versions: string[] }>(`/api/versions/${server.type}`)
       .then((r) => setVersions(r.versions))
       .catch(() => {});
-  }, [server.type]);
+  }, [server.type, mc]);
 
   const limits = system?.settings.limits;
-  const maxMem = limits?.memoryMB ? limits.memoryMB - 512 : (system?.host.memoryMB ?? 16384);
+  const minMem = minMemoryForType(server.type);
+  const maxMem = limits?.memoryMB ? Math.max(minMem, limits.memoryMB - 256) : (system?.host.memoryMB ?? 16384);
   const maxCpu = limits?.cpus || system?.host.cpus || 4;
   const set = <K extends keyof Properties>(k: K, v: Properties[K]) => setProps((p) => ({ ...p, [k]: v }));
+  const setOpt = (k: string, v: string | number | boolean) => setGameOpts((o) => ({ ...o, [k]: v }));
 
   const save = async () => {
     const env = Object.fromEntries(
@@ -53,7 +63,10 @@ export default function Settings({ server, reload }: ServerTabProps) {
     const r = await run(() =>
       patch<{ server: Server; restartNeeded: boolean }>(`/api/servers/${server.id}`, {
         name,
+        note,
+        accent,
         properties: props,
+        gameOptions: gameOpts,
         memoryMB,
         cpus,
         port: Number(port),
@@ -72,44 +85,158 @@ export default function Settings({ server, reload }: ServerTabProps) {
     <div className="stack">
       <div className="panel stack">
         <h2>{t("settings.general")}</h2>
-        <label className="field">
-          {t("settings.name")}
-          <input id="set-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          {t("settings.motd")}
-          <input id="set-motd" maxLength={120} value={props.motd} onChange={(e) => set("motd", e.target.value)} />
-        </label>
         <div className="grid2">
           <label className="field">
-            {t("settings.gamemode")}
-            <select id="set-mode" value={props.gamemode} onChange={(e) => set("gamemode", e.target.value as Properties["gamemode"])}>
-              {(["survival", "creative", "adventure", "spectator"] as const).map((m) => (
-                <option key={m} value={m}>
-                  {t(`settings.modes.${m}`)}
-                </option>
-              ))}
-            </select>
+            {t("settings.name")}
+            <input id="set-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
-            {t("settings.difficulty")}
-            <select id="set-diff" value={props.difficulty} onChange={(e) => set("difficulty", e.target.value as Properties["difficulty"])}>
-              {(["peaceful", "easy", "normal", "hard"] as const).map((m) => (
-                <option key={m} value={m}>
-                  {t(`settings.difficulties.${m}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            {t("settings.maxPlayers")}
-            <input id="set-max" type="number" min={1} max={500} value={props.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} />
+            {t("newServer.noteLabel")}
+            <input id="set-note" maxLength={80} value={note} placeholder={t("newServer.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
           </label>
         </div>
-        <label className="check">
-          <input type="checkbox" checked={props.pvp} onChange={(e) => set("pvp", e.target.checked)} />
-          {t("settings.pvp")}
-        </label>
+
+        <div className="field">
+          {t("newServer.accentLabel")}
+          <div className="accent-picker">
+            <button type="button" className="accent-dot none" aria-pressed={accent === ""} title={t("newServer.accentNone")} onClick={() => setAccent("")}>
+              ×
+            </button>
+            {ACCENTS.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="accent-dot"
+                style={{ background: a.color }}
+                aria-pressed={accent === a.id}
+                aria-label={a.id}
+                onClick={() => setAccent(a.id)}
+              >
+                {accent === a.id ? "✓" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {mc && (
+          <>
+            <label className="field">
+              {t("settings.motd")}
+              <input id="set-motd" maxLength={120} value={props.motd} onChange={(e) => set("motd", e.target.value)} />
+            </label>
+            <div className="grid2">
+              <label className="field">
+                {t("settings.gamemode")}
+                <select id="set-mode" value={props.gamemode} onChange={(e) => set("gamemode", e.target.value as Properties["gamemode"])}>
+                  {(["survival", "creative", "adventure", "spectator"] as const).map((m) => (
+                    <option key={m} value={m}>
+                      {t(`settings.modes.${m}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                {t("settings.difficulty")}
+                <select id="set-diff" value={props.difficulty} onChange={(e) => set("difficulty", e.target.value as Properties["difficulty"])}>
+                  {(["peaceful", "easy", "normal", "hard"] as const).map((m) => (
+                    <option key={m} value={m}>
+                      {t(`settings.difficulties.${m}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                {t("settings.maxPlayers")}
+                <input id="set-max" type="number" min={1} max={500} value={props.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} />
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={props.pvp} onChange={(e) => set("pvp", e.target.checked)} />
+              {t("settings.pvp")}
+            </label>
+          </>
+        )}
+
+        {server.type === "VALHEIM" && (
+          <>
+            <div className="grid2">
+              <label className="field">
+                {t("gameOpts.worldName")}
+                <input value={String(gameOpts.worldName ?? "")} onChange={(e) => setOpt("worldName", e.target.value)} />
+              </label>
+              <label className="field">
+                {t("gameOpts.valheimPassword")}
+                <input value={String(gameOpts.password ?? "")} onChange={(e) => setOpt("password", e.target.value)} />
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={Boolean(gameOpts.crossplay)} onChange={(e) => setOpt("crossplay", e.target.checked)} />
+              {t("gameOpts.valheimCrossplay")}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={Boolean(gameOpts.public)} onChange={(e) => setOpt("public", e.target.checked)} />
+              {t("gameOpts.serverPublic")}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={Boolean(gameOpts.bepinex)} onChange={(e) => setOpt("bepinex", e.target.checked)} />
+              {t("gameOpts.valheimBepinex")}
+            </label>
+          </>
+        )}
+
+        {server.type === "FACTORIO" && (
+          <div className="grid2">
+            <label className="field">
+              {t("gameOpts.saveName")}
+              <input value={String(gameOpts.saveName ?? "")} onChange={(e) => setOpt("saveName", e.target.value)} />
+            </label>
+            <label className="check" style={{ alignSelf: "end", paddingBottom: 10 }}>
+              <input type="checkbox" checked={Boolean(gameOpts.public)} onChange={(e) => setOpt("public", e.target.checked)} />
+              {t("gameOpts.serverPublic")}
+            </label>
+          </div>
+        )}
+
+        {server.type === "PALWORLD" && (
+          <>
+            <div className="grid2">
+              <label className="field">
+                {t("gameOpts.serverPassword")}
+                <input value={String(gameOpts.password ?? "")} onChange={(e) => setOpt("password", e.target.value)} />
+              </label>
+              <label className="field">
+                {t("gameOpts.adminPassword")}
+                <input value={String(gameOpts.adminPassword ?? "")} onChange={(e) => setOpt("adminPassword", e.target.value)} />
+              </label>
+              <label className="field">
+                {t("settings.maxPlayers")}
+                <input id="set-max" type="number" min={1} max={32} value={props.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} />
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={Boolean(gameOpts.community)} onChange={(e) => setOpt("community", e.target.checked)} />
+              {t("gameOpts.serverPublic")}
+            </label>
+          </>
+        )}
+
+        {server.type === "TERRARIA" && (
+          <div className="grid2">
+            <label className="field">
+              {t("gameOpts.worldName")}
+              <input value={String(gameOpts.worldName ?? "")} onChange={(e) => setOpt("worldName", e.target.value)} />
+            </label>
+            <label className="field">
+              {t("gameOpts.serverPassword")}
+              <input value={String(gameOpts.password ?? "")} onChange={(e) => setOpt("password", e.target.value)} />
+            </label>
+            <label className="field">
+              {t("settings.maxPlayers")}
+              <input id="set-max" type="number" min={1} max={255} value={props.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} />
+            </label>
+          </div>
+        )}
+
         <label className="check">
           <input type="checkbox" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} />
           {t("settings.autoStart")}
@@ -123,7 +250,7 @@ export default function Settings({ server, reload }: ServerTabProps) {
             {t("server.memory")} <span className="spacer" />
             <span className="num">{formatMB(memoryMB)}</span>
           </span>
-          <input id="set-mem" type="range" min={1024} max={Math.max(maxMem, memoryMB)} step={512} value={memoryMB} onChange={(e) => setMemoryMB(Number(e.target.value))} />
+          <input id="set-mem" type="range" min={minMem} max={Math.max(maxMem, memoryMB)} step={256} value={memoryMB} onChange={(e) => setMemoryMB(Number(e.target.value))} />
         </label>
         <label className="field">
           <span className="row">
@@ -143,56 +270,63 @@ export default function Settings({ server, reload }: ServerTabProps) {
             {t("server.port")}
             <input id="set-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} />
           </label>
-          <label className="field">
-            {t("settings.viewDistance")}
-            <input id="set-view" type="number" min={3} max={32} value={props.viewDistance} onChange={(e) => set("viewDistance", Number(e.target.value))} />
-          </label>
-          <label className="field">
-            {t("settings.version")}
-            <select id="set-version" value={version} onChange={(e) => setVersion(e.target.value)}>
-              {[...new Set([server.version, ...versions])].map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            {t("settings.java")}
-            <select id="set-java" value={javaTag} onChange={(e) => setJavaTag(e.target.value)}>
-              <option value="">{t("settings.javaAuto")}</option>
-              {["java8", "java11", "java17", "java21", "java25"].map((j) => (
-                <option key={j} value={j}>
-                  {j}
-                </option>
-              ))}
-            </select>
-          </label>
+          {mc && (
+            <label className="field">
+              {t("settings.viewDistance")}
+              <input id="set-view" type="number" min={3} max={32} value={props.viewDistance} onChange={(e) => set("viewDistance", Number(e.target.value))} />
+            </label>
+          )}
+          {mc && (
+            <label className="field">
+              {t("settings.version")}
+              <select id="set-version" value={version} onChange={(e) => setVersion(e.target.value)}>
+                {[...new Set([server.version, ...versions])].map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {javaMc && (
+            <label className="field">
+              {t("settings.java")}
+              <select id="set-java" value={javaTag} onChange={(e) => setJavaTag(e.target.value)}>
+                <option value="">{t("settings.javaAuto")}</option>
+                {["java8", "java11", "java17", "java21", "java25"].map((j) => (
+                  <option key={j} value={j}>
+                    {j}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
-        {version !== server.version && <div className="notice warn">{t("settings.versionWarn")}</div>}
-        <label className="check">
-          <input type="checkbox" checked={props.onlineMode} onChange={(e) => set("onlineMode", e.target.checked)} />
-          {t("settings.onlineMode")}
-        </label>
-        {!props.onlineMode && <div className="notice warn">{t("settings.offlineWarn")}</div>}
-        <label className="field">
-          {t("settings.jvmFlags")}
-          <input id="set-jvm" className="mono" value={jvmFlags} placeholder="-XX:+UseG1GC" onChange={(e) => setJvmFlags(e.target.value)} />
-        </label>
+        {mc && version !== server.version && <div className="notice warn">{t("settings.versionWarn")}</div>}
+        {mc && (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={props.onlineMode} onChange={(e) => set("onlineMode", e.target.checked)} />
+              {t("settings.onlineMode")}
+            </label>
+            {!props.onlineMode && <div className="notice warn">{t("settings.offlineWarn")}</div>}
+          </>
+        )}
+        {javaMc && (
+          <label className="field">
+            {t("settings.jvmFlags")}
+            <input id="set-jvm" className="mono" value={jvmFlags} placeholder="-XX:+UseG1GC" onChange={(e) => setJvmFlags(e.target.value)} />
+          </label>
+        )}
         {system?.runtime === "native" ? (
-          <p className="hint">{t("settings.propertiesHint")}</p>
+          mc && <p className="hint">{t("settings.propertiesHint")}</p>
         ) : (
           <>
             <label className="field">
               {t("settings.extraEnv")}
               <textarea id="set-env" rows={4} value={extraEnv} placeholder={"SPAWN_PROTECTION=0\nALLOW_FLIGHT=true"} onChange={(e) => setExtraEnv(e.target.value)} />
             </label>
-            <p className="hint">
-              {t("settings.extraEnvHint")}{" "}
-              <a href="https://docker-minecraft-server.readthedocs.io/en/latest/configuration/server-properties/" target="_blank" rel="noreferrer">
-                {t("settings.docs")}
-              </a>
-            </p>
+            <p className="hint">{t("settings.extraEnvHint")}</p>
           </>
         )}
         <PortsEditor server={server} onSaved={reload} />

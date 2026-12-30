@@ -3,7 +3,9 @@ import path from "node:path";
 import { STORE_FILE } from "./config.js";
 import { setBackupsBase, setServerBase } from "./paths.js";
 
-export type ServerType = "PAPER" | "FOLIA" | "VANILLA" | "FABRIC" | "FORGE";
+export type ServerType = "PAPER" | "FOLIA" | "PUMPKIN" | "VANILLA" | "FABRIC" | "FORGE" | "VALHEIM" | "FACTORIO" | "PALWORLD" | "TERRARIA";
+export type ThemeId = "zimaos" | "minecraft" | "nordic" | "obsidian";
+export type ColorSchemePref = "system" | "light" | "dark";
 
 export interface InstalledProject {
   projectId: string;
@@ -61,11 +63,19 @@ export interface ServerConfig {
   storage?: string;
   /** World pre-generation with Chunky, chosen when the server was created. */
   pregen?: { radius: number; state: "pending" | "running" | "done" | "failed"; error?: string; paused?: boolean };
+  /** Short user note shown on the dashboard card so similar servers are easy to tell apart. */
+  note?: string;
+  /** Optional visual accent color tag ("blue", "emerald", "amber", "rose", "violet", "cyan"). */
+  accent?: string;
+  /** Game-specific configuration (e.g. Valheim worldName/password/crossplay, Factorio saveName). */
+  gameOptions?: Record<string, string | number | boolean>;
   createdAt: string;
 }
 
 export interface Settings {
   language: string;
+  theme?: ThemeId;
+  colorScheme?: ColorSchemePref;
   showAdvanced: boolean;
   auth?: { salt: string; hash: string };
   limits: { memoryMB: number; cpus: number };

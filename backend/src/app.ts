@@ -88,6 +88,8 @@ export async function buildApp(deps: AppDeps = {}) {
     setUp: auth.isSetUp,
     loggedIn: auth.isLoggedIn(req),
     language: store.settings.language,
+    theme: store.settings.theme ?? "zimaos",
+    colorScheme: store.settings.colorScheme ?? "system",
   }));
 
   app.post<{ Body: { password: string; language?: string; limits?: { memoryMB: number; cpus: number } } }>(
@@ -143,12 +145,27 @@ export async function buildApp(deps: AppDeps = {}) {
     };
   });
 
-  app.put<{ Body: { language?: string; showAdvanced?: boolean; limits?: { memoryMB: number; cpus: number }; network?: { lanIp?: string; publicIp?: string; upnp?: boolean } } }>(
+  app.put<{
+    Body: {
+      language?: string;
+      theme?: string;
+      colorScheme?: string;
+      showAdvanced?: boolean;
+      limits?: { memoryMB: number; cpus: number };
+      network?: { lanIp?: string; publicIp?: string; upnp?: boolean };
+    };
+  }>(
     "/api/settings",
     async (req) => {
       const b = req.body ?? {};
       const s = store.settings;
       if (b.language) s.language = String(b.language).slice(0, 10);
+      if (b.theme && ["zimaos", "minecraft", "nordic", "obsidian"].includes(b.theme)) {
+        s.theme = b.theme as typeof s.theme;
+      }
+      if (b.colorScheme && ["system", "light", "dark"].includes(b.colorScheme)) {
+        s.colorScheme = b.colorScheme as typeof s.colorScheme;
+      }
       if (b.showAdvanced !== undefined) s.showAdvanced = Boolean(b.showAdvanced);
       if (b.limits) {
         const memoryMB = Math.max(0, Math.round(Number(b.limits.memoryMB)));

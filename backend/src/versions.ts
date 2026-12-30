@@ -65,6 +65,21 @@ async function loaderVersions(type: ServerType): Promise<string[]> {
         );
         return sortDesc(Object.keys(f.promos).map((k) => k.replace(/-(latest|recommended)$/, "")));
       });
+    case "PUMPKIN":
+      return cached("pumpkin", async () => {
+        try {
+          const rels = await fetchJson<{ tag_name: string }[]>("https://api.github.com/repos/Pumpkin-MC/Pumpkin/releases?per_page=10");
+          const tags = rels.map((r) => r.tag_name).filter((t) => Boolean(t) && t !== "canary");
+          return tags.length ? tags : ["latest"];
+        } catch {
+          return ["latest"];
+        }
+      });
+    case "VALHEIM":
+    case "FACTORIO":
+    case "PALWORLD":
+    case "TERRARIA":
+      return ["latest"];
     default:
       return cached("vanilla", mojangReleases);
   }

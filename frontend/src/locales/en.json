@@ -33,20 +33,21 @@
     "advanced": "Expert mode",
     "advancedHint": "Show advanced options everywhere",
     "language": "Language",
-    "logout": "Log out"
+    "logout": "Log out",
+    "menu": "Menu"
   },
   "setup": {
     "stepAccount": "Password",
     "stepLimits": "Performance",
     "welcome": "Welcome to ZimaMC",
-    "intro": "Run your own Minecraft server in a few clicks. First, choose a password that protects this page.",
+    "intro": "Choose a password to protect access to your game servers.",
     "password": "Password",
     "passwordAgain": "Password again",
     "passwordHint": "At least 6 characters. You'll need it to open ZimaMC.",
     "mismatch": "The passwords don't match.",
     "continue": "Continue",
-    "limitsTitle": "How much can Minecraft use?",
-    "limitsText": "Minecraft servers can use a lot of memory and CPU. Set how much of this machine they may use together, so ZimaOS and your other apps keep running smoothly.",
+    "limitsTitle": "How much can your servers use?",
+    "limitsText": "Set shared memory and CPU limits to leave room for your other apps.",
     "finish": "Start using ZimaMC"
   },
   "login": {
@@ -58,6 +59,8 @@
     "memory": "Memory (RAM) for all servers",
     "cpu": "CPU for all servers",
     "cores_one": "{{count}} core",
+    "cores_few": "{{count}} cores",
+    "cores_many": "{{count}} cores",
     "cores_other": "{{count}} cores",
     "explain": "Every server gets its own memory and CPU limit, and none can be bigger than this. Together they may add up to more: servers rarely all use everything at the same time."
   },
@@ -70,6 +73,7 @@
     "crashed": "Crashed"
   },
   "server": {
+    "game": "Game",
     "players": "Players",
     "type": "Type",
     "memory": "Memory",
@@ -93,6 +97,10 @@
       "name": "Folia",
       "text": "Paper for big servers: uses all CPU cores. Only some plugins support it."
     },
+    "PUMPKIN": {
+      "name": "Pumpkin",
+      "text": "Ultra-fast Rust Minecraft server: boots in milliseconds, ~100 MB RAM, native multithreading."
+    },
     "VANILLA": {
       "name": "Vanilla",
       "text": "The official Mojang server."
@@ -104,10 +112,105 @@
     "FORGE": {
       "name": "Forge",
       "text": "The classic loader for big modpacks."
+    },
+    "VALHEIM": {
+      "name": "Dedicated",
+      "text": "Official Valheim server with optional Crossplay and BepInEx mod support."
+    },
+    "FACTORIO": {
+      "name": "Headless",
+      "text": "Lightweight dedicated factory server on UDP 34197."
+    },
+    "PALWORLD": {
+      "name": "Dedicated",
+      "text": "Multithreaded Palworld survival server on UDP 8211."
+    },
+    "TERRARIA": {
+      "name": "TShock",
+      "text": "Classic Terraria server with TShock management on TCP 7777."
     }
+  },
+  "games": {
+    "minecraft": {
+      "name": "Minecraft",
+      "text": "Java Edition: Paper, Folia, Vanilla, Fabric, Forge, or ultra-fast Pumpkin (Rust).",
+      "placeholder": "Survival with friends",
+      "joinHint": "Add this address in Minecraft Multiplayer."
+    },
+    "valheim": {
+      "name": "Valheim",
+      "text": "Viking co-op survival. Supports Crossplay and BepInEx mods.",
+      "placeholder": "Midgard with friends",
+      "joinHint": "In Valheim, open Join Game → Add Server, enter this address (UDP) and your server password."
+    },
+    "factorio": {
+      "name": "Factorio",
+      "text": "Build and automate factories together. Very low memory usage.",
+      "placeholder": "Mega Factory",
+      "joinHint": "In Factorio, go to Multiplayer → Connect to address and paste this address (UDP)."
+    },
+    "palworld": {
+      "name": "Palworld",
+      "text": "Open-world creature survival co-op. Needs at least 6 GB RAM.",
+      "placeholder": "Pal Island",
+      "joinHint": "In Palworld, choose Join Multiplayer Game and enter this address at the bottom (UDP)."
+    },
+    "terraria": {
+      "name": "Terraria",
+      "text": "2D sandbox adventure. Runs smoothly even on low-power hardware.",
+      "placeholder": "Terraria Adventure",
+      "joinHint": "In Terraria, open Multiplayer → Join via IP and enter this host and port (TCP)."
+    }
+  },
+  "themes": {
+    "zimaos": {
+      "name": "Zinc (default)",
+      "text": "Light, dark or synced with your system."
+    },
+    "minecraft": {
+      "name": "Minecraft Classic",
+      "text": "Chunky buttons and a strip of grass."
+    },
+    "nordic": {
+      "name": "Rose & Stone",
+      "text": "Warm neutrals with rose accents."
+    },
+    "obsidian": {
+      "name": "Noir & Orange",
+      "text": "Deep black with orange accents."
+    }
+  },
+  "colorSchemes": {
+    "system": {
+      "name": "System",
+      "text": "Follows your OS light/dark setting."
+    },
+    "light": {
+      "name": "Light",
+      "text": "Always use light mode."
+    },
+    "dark": {
+      "name": "Dark",
+      "text": "Always use dark mode."
+    }
+  },
+  "gameOpts": {
+    "worldName": "World name",
+    "saveName": "Save name",
+    "valheimPassword": "Server password",
+    "valheimPasswordHint": "Valheim requires at least 5 characters.",
+    "valheimPasswordShort": "Valheim password must be at least 5 characters.",
+    "valheimCrossplay": "Enable Crossplay (PC + Xbox)",
+    "valheimBepinex": "Enable BepInEx (mod support)",
+    "serverPublic": "List server publicly in the in-game browser",
+    "serverPassword": "Join password",
+    "adminPassword": "Admin password",
+    "worldSize": "World size",
+    "optional": "Optional"
   },
   "dashboard": {
     "title": "My servers",
+    "systemStatus": "System status",
     "running": "{{running}} of {{total}} running",
     "create": "Create server",
     "memory": "Memory in use",
@@ -117,22 +220,45 @@
     "disk": "Disk space used",
     "diskHint": "Worlds, plugins and backups.",
     "emptyTitle": "No servers yet",
-    "emptyText": "Create your first Minecraft server. It takes about a minute.",
-    "createFirst": "Create my first server"
+    "emptyText": "Create your first game server (Minecraft, Valheim, Factorio, Palworld or Terraria). It takes about a minute.",
+    "createFirst": "Create my first server",
+    "searchPlaceholder": "Search servers by name, note or game…",
+    "filterAll": "All",
+    "filterRunning": "Running",
+    "noMatches": "No servers match your filter.",
+    "clearFilters": "Show all servers",
+    "memoryLimit": "RAM limit",
+    "diskShort": "Disk used",
+    "searchShort": "Search servers…"
   },
   "newServer": {
     "title": "Create a server",
     "stepName": "Name",
     "stepGame": "Game",
+    "stepDetails": "Setup",
     "stepSize": "Size",
+    "pickGameTitle": "Which game do you want to host?",
+    "pickGameHint": "Pick a game below. ZimaMC sets the right ports, memory defaults and startup options automatically.",
+    "badgeAll": "Native + Docker",
+    "dockerOnlyHint": "You are running in Windows native mode without Docker. You can configure this server now, and start it once Docker Desktop or ZimaOS is available.",
+    "detailsTitle": "Set up your {{game}} server",
+    "noteLabel": "Short note (optional)",
+    "notePlaceholder": "e.g. Family survival, Mod test…",
+    "accentLabel": "Card color tag (helps tell servers apart)",
+    "accentNone": "No color",
     "nameTitle": "What should we call it?",
     "nameLabel": "Server name",
     "namePlaceholder": "Survival with friends",
-    "gameTitle": "What do you want to play?",
+    "gameTitle": "What kind of Minecraft server?",
+    "pumpkinInfo": "⚡ Pumpkin is written in Rust instead of Java: it starts in milliseconds, uses ~100 MB RAM and scales across all CPU cores. Great for lightweight Vanilla survival (note: Java/Spigot plugins are not compatible yet).",
     "kind": {
       "plugins": {
         "name": "Plugins",
         "text": "Paper or Folia: add plugins with one click. Paper is best for most people."
+      },
+      "rust": {
+        "name": "Pumpkin (Rust)",
+        "text": "Ultra-efficient Rust server: ~10× less RAM, instant startup, true multithreading."
       },
       "vanilla": {
         "name": "Vanilla",
@@ -187,6 +313,7 @@
     "settings": "Settings"
   },
   "overview": {
+    "pumpkinBadge": "⚡ Running on Pumpkin (Rust) — native machine code, no JVM overhead or GC lag spikes.",
     "joinTitle": "How to join",
     "domain": "Your domain",
     "tunnel": "Tunnel address",
@@ -282,12 +409,18 @@
     "more": "Show more",
     "installed": "{{name}} installed.",
     "installedWithDeps_one": "{{name}} installed, plus {{count}} required dependency.",
+    "installedWithDeps_few": "{{name}} installed, plus {{count}} required dependencies.",
+    "installedWithDeps_many": "{{name}} installed, plus {{count}} required dependencies.",
     "installedWithDeps_other": "{{name}} installed, plus {{count}} required dependencies.",
     "restartNeeded": "Restart the server to apply the change.",
     "updateAvailable": "Update available: {{version}}",
     "updateAll_one": "Update {{count}}",
+    "updateAll_few": "Update all ({{count}})",
+    "updateAll_many": "Update all ({{count}})",
     "updateAll_other": "Update all ({{count}})",
     "updated_one": "{{count}} updated.",
+    "updated_few": "{{count}} updated.",
+    "updated_many": "{{count}} updated.",
     "updated_other": "{{count}} updated.",
     "manual": "Added by hand (not from Modrinth)",
     "removeTitle": "Remove {{name}}?",
@@ -344,9 +477,13 @@
     "every": "Back up every",
     "off": "Never (off)",
     "hours_one": "{{count}} hour",
+    "hours_few": "{{count}} hours",
+    "hours_many": "{{count}} hours",
     "hours_other": "{{count}} hours",
     "keep": "Keep",
     "keepN_one": "The newest backup",
+    "keepN_few": "The newest {{count}} backups",
+    "keepN_many": "The newest {{count}} backups",
     "keepN_other": "The newest {{count}} backups",
     "scheduleHint": "Automatic backups only run while the server is running. Manual backups are never deleted automatically.",
     "autoOn": "Back up automatically",
@@ -376,6 +513,8 @@
     "upload": "Upload files",
     "uploading": "Uploading…",
     "uploaded_one": "{{count}} file uploaded.",
+    "uploaded_few": "{{count}} files uploaded.",
+    "uploaded_many": "{{count}} files uploaded.",
     "uploaded_other": "{{count}} files uploaded.",
     "hint": "Click a file to edit it. To add a world, upload its folder's files into a new folder and set level-name in server.properties.",
     "name": "Name",
@@ -489,8 +628,11 @@
   },
   "global": {
     "title": "Settings",
+    "appearanceTitle": "Appearance",
+    "appearanceText": "Choose a theme. Changes save automatically.",
+    "colorSchemeLabel": "Color mode",
     "limitsTitle": "Performance limit",
-    "limitsText": "How much of this machine all Minecraft servers may use together.",
+    "limitsText": "Set how much memory and CPU all your servers can use together.",
     "reservedNow": "Running servers are allowed {{mem}} together.",
     "suggested": "Use recommended values",
     "networkTitle": "Network",
@@ -575,7 +717,8 @@
     "version_unavailable": "Version {{version}} can't be downloaded for this server type. Choose another one in Settings.",
     "forge_install_failed": "Installing Forge failed. The console has the details.",
     "java_start_failed": "Java could not be started. Try starting the server again.",
-    "java_download_failed": "Java could not be downloaded. Check the internet connection."
+    "java_download_failed": "Java could not be downloaded. Check the internet connection.",
+    "docker_required_for_game": "This game ({{game}}) requires Docker (ZimaOS or Docker Desktop on Windows) to run."
   },
   "details": {
     "about": "Description",
@@ -593,6 +736,27 @@
     "wiki": "Wiki",
     "issues": "Report a problem",
     "license": "License: {{name}}"
+  },
+  "tags": {
+    "adventure": "Adventure",
+    "cursed": "Cursed",
+    "decoration": "Decoration",
+    "economy": "Economy",
+    "equipment": "Equipment",
+    "food": "Food",
+    "game-mechanics": "Game mechanics",
+    "library": "Library",
+    "magic": "Magic",
+    "management": "Management",
+    "minigame": "Minigames",
+    "mobs": "Mobs",
+    "optimization": "Optimization",
+    "social": "Social",
+    "storage": "Storage",
+    "technology": "Technology",
+    "transportation": "Transportation",
+    "utility": "Utility",
+    "worldgen": "World generation"
   },
   "services": {
     "title": "Maps and add-ons",
@@ -614,8 +778,8 @@
   },
   "windows": {
     "getDocker": "Get Docker Desktop",
-    "stayOn": "ZimaMC is running on this PC: your servers are only online while it is switched on and awake. Docker Desktop has to be running.",
-    "stayOnApp": "ZimaMC runs on this PC: servers are online only while it is on and not asleep. Closing the window keeps ZimaMC running in the tray next to the clock."
+    "stayOn": "Keep this PC awake and Docker Desktop running to keep your servers online.",
+    "stayOnApp": "Keep this PC awake to keep servers online. Closing the window leaves ZimaMC running in the system tray."
   },
   "storage": {
     "where": "Where to store it",
@@ -671,6 +835,8 @@
   "time": {
     "underMinute": "under a minute",
     "minutes_one": "{{count}} min",
+    "minutes_few": "{{count}} min",
+    "minutes_many": "{{count}} min",
     "minutes_other": "{{count}} min",
     "hours": "{{h}} h {{m}} min"
   },

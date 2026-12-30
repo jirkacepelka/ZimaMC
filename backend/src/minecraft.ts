@@ -1,7 +1,18 @@
 import { MC_GID, MC_UID } from "./config.js";
 import type { ServerConfig, ServerType } from "./store.js";
 
-export const SERVER_TYPES: ServerType[] = ["PAPER", "FOLIA", "VANILLA", "FABRIC", "FORGE"];
+export const SERVER_TYPES: ServerType[] = [
+  "PAPER",
+  "FOLIA",
+  "PUMPKIN",
+  "VANILLA",
+  "FABRIC",
+  "FORGE",
+  "VALHEIM",
+  "FACTORIO",
+  "PALWORLD",
+  "TERRARIA",
+];
 
 /** Plugins go to plugins/, mods to mods/. Vanilla has neither. */
 export function contentKind(type: ServerType): { dir: "plugins" | "mods"; loader: string; projectType: "plugin" | "mod" } | null {

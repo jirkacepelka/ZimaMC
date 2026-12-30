@@ -5,6 +5,7 @@ import { DATA_DIR } from "./config.js";
 import type { Runtime, ServerStats, ServerStatus } from "./runtime.js";
 import { dirSize, ensureDir, serverDir } from "./files.js";
 import { backupDir } from "./paths.js";
+import { defaultGameOptions, gameOf, isJavaMinecraft, isMinecraft, metaFor } from "./games.js";
 import { SERVER_TYPES, contentKind, defaultProperties, parseChunkyProgress } from "./minecraft.js";
 import { applyDomain, deleteRecord, fqdn } from "./network/cloudflare.js";
 import { lanIp, publicIp } from "./network/ip.js";
@@ -42,16 +43,25 @@ export interface CreateServerInput {
   pregen?: { radius: number };
   /** Automatic backups; everyHours 0 turns them off. Default: daily. */
   backup?: { everyHours?: number };
+  /** Short user note shown on the dashboard card. */
+  note?: string;
+  /** Optional accent color tag for visual distinction. */
+  accent?: string;
+  /** Game-specific options (Valheim world/password/crossplay, Factorio saveName, etc.). */
+  gameOptions?: Record<string, string | number | boolean>;
 }
 
 /** Modrinth project of Chunky, the world pre-generator (plugin and mod). */
 export const CHUNKY_PROJECT = "chunky";
 
+const ACCENTS = new Set(["blue", "emerald", "amber", "rose", "violet", "cyan"]);
+
 /** Ports and protocols already given out to servers, as "tcp:25565". */
 function takenPorts(servers: ServerConfig[], except?: { id: string; keep: ExtraPort[] }) {
   const taken = new Set<string>();
   for (const s of servers) {
-    taken.add(`tcp:${s.port}`);
+    const meta = metaFor(s.type);
+    for (let i = 0; i < meta.portSpan; i++) taken.add(`${meta.protocol}:${s.port + i}`);
     const extras = except && s.id === except.id ? except.keep : (s.extraPorts ?? []);
     for (const p of extras) taken.add(`${p.protocol}:${p.hostPort}`);
   }
@@ -93,9 +103,20 @@ export class Servers {
     return Math.max(1, Math.min(2, lim || 2));
   }
 
-  async nextPort(exclude?: string) {
+  async nextPort(exclude?: string, type: ServerType = "PAPER") {
+    const meta = metaFor(type);
     const used = takenPorts(this.store.servers.filter((s) => s.id !== exclude));
-    for (let p = 25565; p < 25665; p++) if (!used.has(`tcp:${p}`) && (await portFree(p))) return p;
+    const step = Math.max(1, meta.portSpan);
+    for (let p = meta.defaultPort; p < meta.defaultPort + 200 && p + meta.portSpan <= 65535; p += step) {
+      let ok = true;
+      for (let i = 0; i < meta.portSpan; i++) {
+        if (used.has(`${meta.protocol}:${p + i}`) || !(await portFree(p + i, meta.protocol))) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return p;
+    }
     throw new HttpError(409, "no_free_port");
   }
 
@@ -103,33 +124,47 @@ export class Servers {
     const name = String(input.name ?? "").trim().slice(0, 40);
     if (!name) throw new HttpError(400, "name_required");
     if (!SERVER_TYPES.includes(input.type)) throw new HttpError(400, "invalid_type");
+    const meta = metaFor(input.type);
     const preset = SIZE_PRESETS[input.size ?? "small"] ?? SIZE_PRESETS.small;
-    const maxPlayers = Math.round(Number(input.maxPlayers ?? 20));
+    const maxPlayers = Math.round(Number(input.maxPlayers ?? meta.defaultMaxPlayers));
     if (!Number.isFinite(maxPlayers) || maxPlayers < 1 || maxPlayers > 500) throw new HttpError(400, "invalid_max_players");
-    const memoryMB = Math.round(input.memoryMB ?? preset.memoryMB);
+    const memoryMB = Math.round(input.memoryMB ?? (input.size ? preset.memoryMB : meta.defaultMemoryMB));
     const cpus = Number(input.cpus ?? this.cpuDefault());
-    assertServerLimits(this.store.settings, memoryMB, cpus);
+    assertServerLimits(this.store.settings, memoryMB, cpus, input.type);
 
     let version = input.version;
     if (!version || version.toUpperCase() === "LATEST") {
-      // Pin a concrete version so worlds and plugins don't break on a surprise update.
-      const versions = await listVersions(input.type).catch(() => {
-        throw new HttpError(502, "versions_unavailable");
-      });
-      version = versions[0];
+      if (isJavaMinecraft(input.type)) {
+        // Pin a concrete version so worlds and plugins don't break on a surprise update.
+        const versions = await listVersions(input.type).catch(() => {
+          throw new HttpError(502, "versions_unavailable");
+        });
+        version = versions[0];
+      } else {
+        const versions = await listVersions(input.type).catch(() => ["latest"]);
+        version = versions[0] ?? "latest";
+      }
     }
-    if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw new HttpError(400, "invalid_version");
+    if (isJavaMinecraft(input.type)) {
+      if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw new HttpError(400, "invalid_version");
+    } else {
+      if (!/^[A-Za-z0-9._+-]{1,40}$/.test(version)) throw new HttpError(400, "invalid_version");
+    }
 
     const pregenRadius = input.pregen ? Math.round(Number(input.pregen.radius)) : undefined;
     if (pregenRadius !== undefined) {
-      if (input.type === "VANILLA") throw new HttpError(400, "no_plugins_for_vanilla");
+      if (!contentKind(input.type)) throw new HttpError(400, "no_plugins_for_vanilla");
       if (!Number.isFinite(pregenRadius) || pregenRadius < 100 || pregenRadius > 30000) throw new HttpError(400, "invalid_radius");
     }
     const storage = input.storage ? await prepareBase(input.storage) : undefined;
 
-    let port = input.port ? Number(input.port) : await this.nextPort();
+    let port = input.port ? Number(input.port) : await this.nextPort(undefined, input.type);
     if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new HttpError(400, "invalid_port");
-    if (this.store.servers.some((s) => s.port === port)) throw new HttpError(409, "port_in_use", { port });
+    if (this.store.servers.some((s) => s.port === port && metaFor(s.type).protocol === meta.protocol)) throw new HttpError(409, "port_in_use", { port });
+
+    const note = input.note ? String(input.note).trim().slice(0, 80) : undefined;
+    const accent = input.accent && ACCENTS.has(input.accent) ? input.accent : undefined;
+    const gameOptions = { ...defaultGameOptions(input.type, name), ...(input.gameOptions ?? {}) };
 
     const s: ServerConfig = {
       id: crypto.randomBytes(4).toString("hex"),
@@ -145,6 +180,9 @@ export class Servers {
       projects: [],
       backup: { everyHours: Math.max(0, Math.min(168, Number(input.backup?.everyHours ?? 24) || 0)), keep: 7, mode: "incremental" },
       storage: storage && !sameBase(storage, DATA_DIR) ? storage : undefined,
+      ...(note ? { note } : {}),
+      ...(accent ? { accent } : {}),
+      ...(Object.keys(gameOptions).length ? { gameOptions } : {}),
       createdAt: new Date().toISOString(),
     };
     this.store.servers.push(s);
@@ -186,18 +224,30 @@ export class Servers {
     if (patch.memoryMB !== undefined) next.memoryMB = Math.round(Number(patch.memoryMB));
     if (patch.cpus !== undefined) next.cpus = Number(patch.cpus);
     if (patch.version !== undefined) {
-      if (!/^\d+\.\d+(\.\d+)?$/.test(patch.version)) throw new HttpError(400, "invalid_version");
+      const ok = isJavaMinecraft(s.type) ? /^\d+\.\d+(\.\d+)?$/.test(patch.version) : /^[A-Za-z0-9._+-]{1,40}$/.test(patch.version);
+      if (!ok) throw new HttpError(400, "invalid_version");
       next.version = patch.version;
     }
     if (patch.port !== undefined) {
       const port = Number(patch.port);
+      const proto = metaFor(s.type).protocol;
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new HttpError(400, "invalid_port");
-      if (this.store.servers.some((x) => x.id !== id && x.port === port)) throw new HttpError(409, "port_in_use", { port });
+      if (this.store.servers.some((x) => x.id !== id && x.port === port && metaFor(x.type).protocol === proto)) throw new HttpError(409, "port_in_use", { port });
       next.port = port;
     }
     if (patch.properties) next.properties = { ...s.properties, ...patch.properties };
     if (patch.advanced) next.advanced = { ...s.advanced, ...patch.advanced };
     if (patch.autoStart !== undefined) next.autoStart = Boolean(patch.autoStart);
+    if (patch.note !== undefined) {
+      const n = String(patch.note ?? "").trim().slice(0, 80);
+      if (n) next.note = n;
+      else delete next.note;
+    }
+    if (patch.accent !== undefined) {
+      if (patch.accent && ACCENTS.has(patch.accent)) next.accent = patch.accent;
+      else delete next.accent;
+    }
+    if (patch.gameOptions) next.gameOptions = { ...(s.gameOptions ?? {}), ...patch.gameOptions };
     if (patch.backup) {
       next.backup = {
         ...s.backup,
@@ -206,7 +256,7 @@ export class Servers {
         mode: patch.backup.mode === "full" ? "full" : patch.backup.mode === "incremental" ? "incremental" : s.backup.mode,
       };
     }
-    assertServerLimits(this.store.settings, next.memoryMB, next.cpus);
+    assertServerLimits(this.store.settings, next.memoryMB, next.cpus, next.type);
     const portChanged = next.port !== s.port;
     Object.assign(s, next);
     this.store.save();
@@ -252,14 +302,17 @@ export class Servers {
   async checkCanStart(id: string) {
     const s = this.get(id);
     if (this.busy.has(id)) throw new HttpError(409, "server_busy");
+    if (this.runtime.kind === "native" && !metaFor(s.type).supportsNative) {
+      throw new HttpError(400, "docker_required_for_game", { game: gameOf(s.type) });
+    }
     // Servers may add up to more than the global limit, but not one alone (e.g. after the limit was lowered).
-    assertServerLimits(this.store.settings, s.memoryMB, s.cpus);
+    assertServerLimits(this.store.settings, s.memoryMB, s.cpus, s.type);
   }
 
   async start(id: string) {
     const s = this.get(id);
     await this.exclusive(id, async () => {
-      assertServerLimits(this.store.settings, s.memoryMB, s.cpus);
+      assertServerLimits(this.store.settings, s.memoryMB, s.cpus, s.type);
       await ensureDir(serverDir(id));
       await this.syncServicePorts(id);
       this.setLive(id, { status: "starting" });
@@ -284,7 +337,9 @@ export class Servers {
 
   /** Game port plus ports players' clients use (voice chat, Bedrock). Web maps stay in the home network. */
   private openRouterPorts(s: ServerConfig) {
-    openPort(s.port).catch(() => {});
+    const meta = metaFor(s.type);
+    const proto = meta.protocol === "udp" ? "UDP" : "TCP";
+    for (let i = 0; i < meta.portSpan; i++) openPort(s.port + i, proto).catch(() => {});
     for (const p of s.extraPorts ?? []) {
       if (serviceById(p.service)?.kind === "game") openPort(this.publicPort(p), p.protocol === "udp" ? "UDP" : "TCP").catch(() => {});
     }
@@ -489,14 +544,18 @@ export class Servers {
 
   view(s: ServerConfig) {
     const live = this.live.get(s.id);
+    const meta = metaFor(s.type);
     return {
       ...s,
+      game: meta.id,
+      protocol: meta.protocol,
+      supportsNative: meta.supportsNative,
       status: this.runtime.pulling.has(s.id) ? "downloading" : (live?.status ?? "offline"),
       downloadProgress: this.runtime.pulling.get(s.id),
       problem: this.runtime.problem?.(s.id) ?? null,
       stats: live?.stats ?? null,
       players: live?.players ?? { online: 0, max: s.properties.maxPlayers, names: [] },
-      containerMemoryMB: containerMemoryMB(s.memoryMB),
+      containerMemoryMB: containerMemoryMB(s.memoryMB, s.type),
       address: this.address(s),
       services: this.services(s),
       storagePath: s.storage ?? DATA_DIR,
@@ -523,7 +582,8 @@ export class Servers {
   address(s: ServerConfig) {
     const lan = this.store.settings.network.lanIp || lanIp();
     const pub = this.store.settings.network.publicIp || this.lastPublicIp;
-    const withPort = (h?: string) => (h ? (s.port === 25565 ? h : `${h}:${s.port}`) : undefined);
+    const omitPort = isMinecraft(s.type) && s.port === 25565;
+    const withPort = (h?: string) => (h ? (omitPort ? h : `${h}:${s.port}`) : undefined);
     return {
       lan: withPort(lan),
       public: withPort(pub),
