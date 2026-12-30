@@ -1,3 +1,4 @@
+import { ArrowRight, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -7,6 +8,7 @@ import { StoragePicker, useStorage } from "../components/StoragePicker";
 import {
   ACCENTS,
   GAMES,
+  GameArt,
   GameIcon,
   isJavaMinecraft,
   isMinecraft,
@@ -32,6 +34,9 @@ export default function NewServer() {
   const { system, advanced } = useApp();
 
   const [step, setStep] = useState(1);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
   const [game, setGame] = useState<GameId>("minecraft");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
@@ -194,42 +199,47 @@ export default function NewServer() {
   ];
 
   return (
-    <main className="narrow">
+    <main className="narrow wizard">
       <h1>{t("newServer.title")}</h1>
       <div className="steps">
         {stepLabels.map((label, i) => (
-          <span key={label} className={`step${step === i + 1 ? " cur" : step > i + 1 ? " done" : ""}`}>
-            {i + 1} · {label}
+          <span key={label} aria-current={step === i + 1 ? "step" : undefined} className={`step${step === i + 1 ? " cur" : step > i + 1 ? " done" : ""}`}>
+            <span>{step > i + 1 ? <Check size={14} /> : i + 1}</span>{label}
           </span>
         ))}
       </div>
 
       {step === 1 && (
-        <div className="panel stack">
-          <h2>{t("newServer.pickGameTitle")}</h2>
-          <p className="muted">{t("newServer.pickGameHint")}</p>
-          <div className="choices">
+        <div className="stack">
+          <div className="stack-sm">
+            <h2>{t("newServer.pickGameTitle")}</h2>
+            <p className="muted">{t("newServer.pickGameHint")}</p>
+          </div>
+          <div className="game-grid">
             {GAMES.map((g) => (
               <button
                 key={g.id}
                 type="button"
-                className="choice"
+                className="choice game-choice"
                 aria-pressed={game === g.id}
                 onClick={() => setGame(g.id)}
               >
-                <b>
-                  <GameIcon game={g.id} size={24} />
-                  {t(`games.${g.id}.name`)}
-                </b>
-                <small>{t(`games.${g.id}.text`)}</small>
-                <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                  {g.nativeReady ? (
-                    <span className="badge native">{t("newServer.badgeAll")}</span>
-                  ) : (
-                    <span className="badge docker">Docker / ZimaOS</span>
-                  )}
-                  <span className="badge">{g.protocol.toUpperCase()} {g.defaultPort}</span>
-                </div>
+                <span className="game-thumb"><GameArt game={g.id} /></span>
+                <span className="choice-body">
+                  <b>
+                    {t(`games.${g.id}.name`)}
+                    <span className="choice-check">{game === g.id && <Check size={13} strokeWidth={3} />}</span>
+                  </b>
+                  <small>{t(`games.${g.id}.text`)}</small>
+                  <span className="row">
+                    {g.nativeReady ? (
+                      <span className="badge native">{t("newServer.badgeAll")}</span>
+                    ) : (
+                      <span className="badge docker">Docker / ZimaOS</span>
+                    )}
+                    <span className="badge">{g.protocol.toUpperCase()} {g.defaultPort}</span>
+                  </span>
+                </span>
               </button>
             ))}
           </div>
@@ -237,7 +247,7 @@ export default function NewServer() {
           <div className="row">
             <div className="spacer" />
             <button className="btn big" onClick={() => setStep(2)}>
-              {t("common.next")}
+              {t("common.next")} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -251,7 +261,8 @@ export default function NewServer() {
             if (name.trim() && !valheimPassBad) setStep(3);
           }}
         >
-          <h2>{t("newServer.detailsTitle", { game: t(`games.${game}.name`) })}</h2>
+          <div className="wizard-cover"><GameArt game={game} type={type} /></div>
+          <h2><GameIcon game={game} type={type} size={19} />{t("newServer.detailsTitle", { game: t(`games.${game}.name`) })}</h2>
           <div className="grid2">
             <label className="field">
               {t("newServer.nameLabel")}
@@ -308,12 +319,11 @@ export default function NewServer() {
             <>
               <div className="field">
                 {t("newServer.gameTitle")}
-                <div className="choices">
+                <div className="choices engines">
                   {(["plugins", "rust", "vanilla", "mods"] as McKind[]).map((k) => (
                     <button key={k} type="button" className="choice" aria-pressed={mcKind === k} onClick={() => setMcKind(k)}>
                       <b>
                         {t(`newServer.kind.${k}.name`)}
-                        {k === "rust" && <span className="engine-tag">Rust</span>}
                       </b>
                       <small>{t(`newServer.kind.${k}.text`)}</small>
                     </button>
@@ -451,7 +461,7 @@ export default function NewServer() {
             </button>
             <div className="spacer" />
             <button type="submit" className="btn big" disabled={!name.trim() || valheimPassBad}>
-              {t("common.next")}
+              {t("common.next")} <ArrowRight size={16} />
             </button>
           </div>
         </form>
@@ -560,7 +570,7 @@ export default function NewServer() {
             <div className="spacer" />
             {worldStep ? (
               <button className="btn big" disabled={!playersOk} onClick={() => setStep(4)}>
-                {t("common.next")}
+                {t("common.next")} <ArrowRight size={16} />
               </button>
             ) : (
               <button className="btn big" disabled={busy || !playersOk} onClick={create}>

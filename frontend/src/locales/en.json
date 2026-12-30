@@ -33,20 +33,21 @@
     "advanced": "Expert mode",
     "advancedHint": "Show advanced options everywhere",
     "language": "Language",
-    "logout": "Log out"
+    "logout": "Log out",
+    "menu": "Menu"
   },
   "setup": {
     "stepAccount": "Password",
     "stepLimits": "Performance",
     "welcome": "Welcome to ZimaMC",
-    "intro": "Run your own Minecraft server in a few clicks. First, choose a password that protects this page.",
+    "intro": "Choose a password to protect access to your game servers.",
     "password": "Password",
     "passwordAgain": "Password again",
     "passwordHint": "At least 6 characters. You'll need it to open ZimaMC.",
     "mismatch": "The passwords don't match.",
     "continue": "Continue",
-    "limitsTitle": "How much can Minecraft use?",
-    "limitsText": "Minecraft servers can use a lot of memory and CPU. Set how much of this machine they may use together, so ZimaOS and your other apps keep running smoothly.",
+    "limitsTitle": "How much can your servers use?",
+    "limitsText": "Set shared memory and CPU limits to leave room for your other apps.",
     "finish": "Start using ZimaMC"
   },
   "login": {
@@ -58,6 +59,8 @@
     "memory": "Memory (RAM) for all servers",
     "cpu": "CPU for all servers",
     "cores_one": "{{count}} core",
+    "cores_few": "{{count}} cores",
+    "cores_many": "{{count}} cores",
     "cores_other": "{{count}} cores",
     "explain": "Every server gets its own memory and CPU limit, and none can be bigger than this. Together they may add up to more: servers rarely all use everything at the same time."
   },
@@ -161,20 +164,20 @@
   },
   "themes": {
     "zimaos": {
-      "name": "Zinc (Default)",
-      "text": "Crisp shadcn/ui Zinc inset dashboard with Light & Dark mode."
+      "name": "Zinc (default)",
+      "text": "Light, dark or synced with your system."
     },
     "minecraft": {
       "name": "Minecraft Classic",
-      "text": "The original blocky dark theme with grass strip."
+      "text": "Chunky buttons and a strip of grass."
     },
     "nordic": {
       "name": "Rose & Stone",
-      "text": "Warm editorial stone light theme with rose accents."
+      "text": "Warm neutrals with rose accents."
     },
     "obsidian": {
       "name": "Noir & Orange",
-      "text": "Pure black dark theme with vivid orange highlights."
+      "text": "Deep black with orange accents."
     }
   },
   "colorSchemes": {
@@ -184,11 +187,11 @@
     },
     "light": {
       "name": "Light",
-      "text": "Always use bright ZimaOS light mode."
+      "text": "Always use light mode."
     },
     "dark": {
       "name": "Dark",
-      "text": "Always use ZimaOS dark mode."
+      "text": "Always use dark mode."
     }
   },
   "gameOpts": {
@@ -207,7 +210,7 @@
   },
   "dashboard": {
     "title": "My servers",
-    "systemStatus": "System Status",
+    "systemStatus": "System status",
     "running": "{{running}} of {{total}} running",
     "create": "Create server",
     "memory": "Memory in use",
@@ -223,7 +226,10 @@
     "filterAll": "All",
     "filterRunning": "Running",
     "noMatches": "No servers match your filter.",
-    "clearFilters": "Show all servers"
+    "clearFilters": "Show all servers",
+    "memoryLimit": "RAM limit",
+    "diskShort": "Disk used",
+    "searchShort": "Search servers…"
   },
   "newServer": {
     "title": "Create a server",
@@ -403,12 +409,18 @@
     "more": "Show more",
     "installed": "{{name}} installed.",
     "installedWithDeps_one": "{{name}} installed, plus {{count}} required dependency.",
+    "installedWithDeps_few": "{{name}} installed, plus {{count}} required dependencies.",
+    "installedWithDeps_many": "{{name}} installed, plus {{count}} required dependencies.",
     "installedWithDeps_other": "{{name}} installed, plus {{count}} required dependencies.",
     "restartNeeded": "Restart the server to apply the change.",
     "updateAvailable": "Update available: {{version}}",
     "updateAll_one": "Update {{count}}",
+    "updateAll_few": "Update all ({{count}})",
+    "updateAll_many": "Update all ({{count}})",
     "updateAll_other": "Update all ({{count}})",
     "updated_one": "{{count}} updated.",
+    "updated_few": "{{count}} updated.",
+    "updated_many": "{{count}} updated.",
     "updated_other": "{{count}} updated.",
     "manual": "Added by hand (not from Modrinth)",
     "removeTitle": "Remove {{name}}?",
@@ -465,9 +477,13 @@
     "every": "Back up every",
     "off": "Never (off)",
     "hours_one": "{{count}} hour",
+    "hours_few": "{{count}} hours",
+    "hours_many": "{{count}} hours",
     "hours_other": "{{count}} hours",
     "keep": "Keep",
     "keepN_one": "The newest backup",
+    "keepN_few": "The newest {{count}} backups",
+    "keepN_many": "The newest {{count}} backups",
     "keepN_other": "The newest {{count}} backups",
     "scheduleHint": "Automatic backups only run while the server is running. Manual backups are never deleted automatically.",
     "autoOn": "Back up automatically",
@@ -497,6 +513,8 @@
     "upload": "Upload files",
     "uploading": "Uploading…",
     "uploaded_one": "{{count}} file uploaded.",
+    "uploaded_few": "{{count}} files uploaded.",
+    "uploaded_many": "{{count}} files uploaded.",
     "uploaded_other": "{{count}} files uploaded.",
     "hint": "Click a file to edit it. To add a world, upload its folder's files into a new folder and set level-name in server.properties.",
     "name": "Name",
@@ -610,11 +628,11 @@
   },
   "global": {
     "title": "Settings",
-    "appearanceTitle": "Appearance & Design",
-    "appearanceText": "Choose a visual theme. ZimaOS Native matches your ZimaOS dashboard and adapts to light and dark mode.",
-    "colorSchemeLabel": "Color mode (ZimaOS Native)",
+    "appearanceTitle": "Appearance",
+    "appearanceText": "Choose a theme. Changes save automatically.",
+    "colorSchemeLabel": "Color mode",
     "limitsTitle": "Performance limit",
-    "limitsText": "How much of this machine all Minecraft servers may use together.",
+    "limitsText": "Set how much memory and CPU all your servers can use together.",
     "reservedNow": "Running servers are allowed {{mem}} together.",
     "suggested": "Use recommended values",
     "networkTitle": "Network",
@@ -719,6 +737,27 @@
     "issues": "Report a problem",
     "license": "License: {{name}}"
   },
+  "tags": {
+    "adventure": "Adventure",
+    "cursed": "Cursed",
+    "decoration": "Decoration",
+    "economy": "Economy",
+    "equipment": "Equipment",
+    "food": "Food",
+    "game-mechanics": "Game mechanics",
+    "library": "Library",
+    "magic": "Magic",
+    "management": "Management",
+    "minigame": "Minigames",
+    "mobs": "Mobs",
+    "optimization": "Optimization",
+    "social": "Social",
+    "storage": "Storage",
+    "technology": "Technology",
+    "transportation": "Transportation",
+    "utility": "Utility",
+    "worldgen": "World generation"
+  },
   "services": {
     "title": "Maps and add-ons",
     "unnamed": "Extra port",
@@ -739,8 +778,8 @@
   },
   "windows": {
     "getDocker": "Get Docker Desktop",
-    "stayOn": "ZimaMC is running on this PC: your servers are only online while it is switched on and awake. Docker Desktop has to be running.",
-    "stayOnApp": "ZimaMC runs on this PC: servers are online only while it is on and not asleep. Closing the window keeps ZimaMC running in the tray next to the clock."
+    "stayOn": "Keep this PC awake and Docker Desktop running to keep your servers online.",
+    "stayOnApp": "Keep this PC awake to keep servers online. Closing the window leaves ZimaMC running in the system tray."
   },
   "storage": {
     "where": "Where to store it",
@@ -796,6 +835,8 @@
   "time": {
     "underMinute": "under a minute",
     "minutes_one": "{{count}} min",
+    "minutes_few": "{{count}} min",
+    "minutes_many": "{{count}} min",
     "minutes_other": "{{count}} min",
     "hours": "{{h}} h {{m}} min"
   },

@@ -1,3 +1,4 @@
+import "@fontsource-variable/inter";
 import "@fontsource/rubik/500.css";
 import "@fontsource/rubik/700.css";
 import "@fontsource/noto-sans/400.css";

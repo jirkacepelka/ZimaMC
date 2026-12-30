@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 import { post, put, type SystemInfo } from "../api";
 import { LimitsEditor } from "../components/LimitsEditor";
 import { languages, setLanguage } from "../i18n";
-import { useErrorText } from "../ui";
+import { GameArt } from "../games";
+import { Brand, useErrorText } from "../ui";
 
-function Brand() {
+function WelcomeBrand() {
   return (
-    <div className="logo" style={{ fontSize: 28 }}>
-      <i aria-hidden="true" />
-      ZimaMC
+    <div className="welcome-brand">
+      <GameArt game="minecraft" />
+      <Brand />
     </div>
   );
 }
@@ -27,7 +28,7 @@ export function Setup({ onDone, limitsOnly, system }: { onDone: () => void; limi
     return (
       <div className="auth">
         <div className="panel" style={{ maxWidth: 560 }}>
-          <Brand />
+          <WelcomeBrand />
           <div className="steps">
             <span className="step done">1 · {t("setup.stepAccount")}</span>
             <span className="step cur">2 · {t("setup.stepLimits")}</span>
@@ -79,7 +80,7 @@ export function Setup({ onDone, limitsOnly, system }: { onDone: () => void; limi
   return (
     <div className="auth">
       <form className="panel" onSubmit={submit}>
-        <Brand />
+        <WelcomeBrand />
         <div className="steps">
           <span className="step cur">1 · {t("setup.stepAccount")}</span>
           <span className="step">2 · {t("setup.stepLimits")}</span>
@@ -138,7 +139,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           }
         }}
       >
-        <Brand />
+        <WelcomeBrand />
         <h2>{t("login.title")}</h2>
         <label className="field">
           {t("setup.password")}

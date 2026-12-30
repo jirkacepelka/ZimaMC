@@ -1,17 +1,20 @@
-import { useEffect, useState } from "react";
+import { Check, Gauge, LockKeyhole, Monitor, Moon, Network, Palette, Sun } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatMB, post, put, type ColorSchemePref, type ThemeId } from "../api";
+import { formatMB, post, put, type ColorSchemePref } from "../api";
 import { LimitsEditor } from "../components/LimitsEditor";
 import { BackupsStoragePanel } from "../components/StoragePanel";
-import { applyTheme, getStoredColorScheme, getStoredTheme, THEMES } from "../theme";
+import { THEMES, type Appearance } from "../theme";
 import { Expert, useAction, useApp } from "../ui";
 
-export default function GlobalSettings() {
+type Props = Appearance & { onAppearanceChange: (next: Appearance) => void };
+
+const modes = { system: Monitor, light: Sun, dark: Moon };
+
+export default function GlobalSettings({ theme, colorScheme, onAppearanceChange }: Props) {
   const { t } = useTranslation();
   const { system, reloadSystem } = useApp();
   const [run, busy] = useAction();
-  const [theme, setTheme] = useState<ThemeId>(() => system?.settings.theme ?? getStoredTheme());
-  const [colorScheme, setColorScheme] = useState<ColorSchemePref>(() => system?.settings.colorScheme ?? getStoredColorScheme());
   const [limits, setLimits] = useState(system?.settings.limits ?? { memoryMB: 0, cpus: 0 });
   const [upnp, setUpnp] = useState(system?.settings.network.upnp ?? true);
   const [lanIp, setLanIp] = useState(system?.settings.network.lanIp ?? "");
@@ -19,38 +22,14 @@ export default function GlobalSettings() {
   const [pw, setPw] = useState({ current: "", next: "", again: "" });
   const [pwError, setPwError] = useState("");
 
-  useEffect(() => {
-    if (system) {
-      setLimits(system.settings.limits);
-      if (system.settings.theme) setTheme(system.settings.theme);
-      if (system.settings.colorScheme) setColorScheme(system.settings.colorScheme);
-    }
-    // Only on first load; later polls must not overwrite what the user is editing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(system)]);
-
   if (!system) return <main />;
 
-  const selectTheme = async (next: ThemeId) => {
-    setTheme(next);
-    applyTheme(next, colorScheme);
-    await put("/api/settings", { theme: next }).catch(() => {});
-    await reloadSystem().catch(() => {});
-  };
-
-  const selectScheme = async (next: ColorSchemePref) => {
-    setColorScheme(next);
-    applyTheme(theme, next);
-    await put("/api/settings", { colorScheme: next }).catch(() => {});
-    await reloadSystem().catch(() => {});
-  };
-
   return (
-    <main className="narrow">
+    <main className="narrow settings">
       <h1>{t("global.title")}</h1>
 
       <div className="panel stack">
-        <h2>{t("global.appearanceTitle")}</h2>
+        <h2><Palette size={18} />{t("global.appearanceTitle")}</h2>
         <p className="muted">{t("global.appearanceText")}</p>
         <div className="theme-grid">
           {THEMES.map((item) => (
@@ -59,46 +38,52 @@ export default function GlobalSettings() {
               type="button"
               className="theme-card"
               aria-pressed={theme === item.id}
-              onClick={() => void selectTheme(item.id)}
+              onClick={() => onAppearanceChange({ theme: item.id, colorScheme })}
             >
-              <div className="theme-swatch" style={{ background: item.preview.bg }}>
-                <div className="theme-swatch-side" style={{ background: item.preview.sidebar }} />
-                <div className="theme-swatch-main">
-                  <div className="theme-swatch-card" style={{ background: item.preview.panel }} />
-                  <div className="theme-swatch-pill" style={{ background: item.preview.accent }} />
-                </div>
-              </div>
-              <div className="stack-sm" style={{ gap: 2 }}>
+              <span className={`theme-swatch ${item.id}`} style={{ background: item.preview.bg, color: item.preview.accent }}>
+                <span className="theme-swatch-side" style={{ background: item.preview.sidebar }}>
+                  <i /><i /><i />
+                </span>
+                <span className="theme-swatch-main">
+                  <i /><i />
+                  <span style={{ background: item.preview.panel }} />
+                  <span style={{ background: item.preview.panel }} />
+                </span>
+              </span>
+              <span className="theme-label">
+                {theme === item.id && <Check size={16} />}
                 <strong>{t(`themes.${item.id}.name`)}</strong>
                 <span className="hint">{t(`themes.${item.id}.text`)}</span>
-              </div>
+              </span>
             </button>
           ))}
         </div>
 
         {theme === "zimaos" && (
-          <div className="stack-sm">
-            <span style={{ fontWeight: 600, fontSize: 14 }}>{t("global.colorSchemeLabel")}</span>
-            <div className="choices">
-              {(["system", "light", "dark"] as ColorSchemePref[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className="choice"
-                  aria-pressed={colorScheme === mode}
-                  onClick={() => void selectScheme(mode)}
-                >
-                  <b>{t(`colorSchemes.${mode}.name`)}</b>
-                  <small>{t(`colorSchemes.${mode}.text`)}</small>
-                </button>
-              ))}
+          <div className="mode-row">
+            <strong>{t("global.colorSchemeLabel")}</strong>
+            <div className="segmented" role="group" aria-label={t("global.colorSchemeLabel")}>
+              {(Object.keys(modes) as ColorSchemePref[]).map((mode) => {
+                const Icon = modes[mode];
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    title={t(`colorSchemes.${mode}.text`)}
+                    aria-pressed={colorScheme === mode}
+                    onClick={() => onAppearanceChange({ theme, colorScheme: mode })}
+                  >
+                    <Icon size={15} />{t(`colorSchemes.${mode}.name`)}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
 
       <div className="panel stack">
-        <h2>{t("global.limitsTitle")}</h2>
+        <h2><Gauge size={18} />{t("global.limitsTitle")}</h2>
         <p className="muted">{t("global.limitsText")}</p>
         <LimitsEditor host={system.host} value={limits} onChange={setLimits} />
         <p className="hint">{t("global.reservedNow", { mem: formatMB(system.usage.reserved.memoryMB) })}</p>
@@ -116,7 +101,7 @@ export default function GlobalSettings() {
       <BackupsStoragePanel />
 
       <div className="panel stack">
-        <h2>{t("global.networkTitle")}</h2>
+        <h2><Network size={18} />{t("global.networkTitle")}</h2>
         <label className="check">
           <input type="checkbox" checked={upnp} onChange={(e) => setUpnp(e.target.checked)} />
           {t("global.upnp")}
@@ -154,7 +139,7 @@ export default function GlobalSettings() {
           if (r) setPw({ current: "", next: "", again: "" });
         }}
       >
-        <h2>{t("global.passwordTitle")}</h2>
+        <h2><LockKeyhole size={18} />{t("global.passwordTitle")}</h2>
         <div className="grid2">
           <label className="field">
             {t("global.currentPassword")}

@@ -1,3 +1,4 @@
+import { Check, Copy, Layers, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type ServerStatus, type SystemInfo } from "./api";
@@ -11,6 +12,15 @@ export interface AppCtx {
 }
 export const AppContext = createContext<AppCtx>({ system: null, reloadSystem: async () => {}, advanced: false });
 export const useApp = () => useContext(AppContext);
+
+export function Brand() {
+  return (
+    <span className="logo">
+      <span className="logo-mark"><Layers size={21} strokeWidth={2.2} aria-hidden="true" /></span>
+      ZimaMC
+    </span>
+  );
+}
 
 // ---------- errors ----------
 
@@ -103,7 +113,7 @@ export function Modal({ title, children, onClose, wide }: { title: string; child
         <div className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
           <h2 style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{title}</h2>
           <button className="modal-close" onClick={onClose} aria-label={t("common.close")}>
-            ×
+            <X size={16} />
           </button>
         </div>
         {children}
@@ -172,12 +182,12 @@ export function StatusPill({ status, progress }: { status: ServerStatus; progres
   );
 }
 
-export function Meter({ value, max, reserve }: { value: number; max: number; reserve?: number }) {
+export function Meter({ value, max, reserve, label }: { value: number; max: number; reserve?: number; label?: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const rpct = max > 0 && reserve ? Math.min(100, (reserve / max) * 100) : 0;
   const cls = pct > 90 ? " bad" : pct > 75 ? " warn" : "";
   return (
-    <div className={`meter${cls}`} role="meter" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <div className={`meter${cls}`} role="meter" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
       {rpct > 0 && <span className="reserve" style={{ width: `${rpct}%` }} />}
       <span style={{ width: `${pct}%` }} />
     </div>
@@ -250,7 +260,8 @@ export function CopyAddress({ value, open }: { value: string; open?: string }) {
             timer.current = setTimeout(() => setState("idle"), ok ? 1600 : 4000);
           }}
         >
-          {state === "copied" ? `✓ ${t("common.copied")}` : state === "failed" ? t("common.pressCtrlC") : t("common.copy")}
+          {state === "copied" ? <Check size={14} /> : <Copy size={14} />}
+          {state === "copied" ? t("common.copied") : state === "failed" ? t("common.pressCtrlC") : t("common.copy")}
         </button>
       </span>
     </div>

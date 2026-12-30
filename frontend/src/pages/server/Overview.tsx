@@ -1,3 +1,4 @@
+import { Cpu, Link2, MemoryStick, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { formatMB } from "../../api";
@@ -19,7 +20,7 @@ export default function Overview({ server: s }: ServerTabProps) {
       )}
 
       <div className="panel stack">
-        <h2>{t("overview.joinTitle")}</h2>
+        <h2><Link2 size={18} />{t("overview.joinTitle")}</h2>
         {a.domain && (
           <div className="stack-sm">
             <span className="muted">{t("overview.domain")}</span>
@@ -72,25 +73,25 @@ export default function Overview({ server: s }: ServerTabProps) {
       <div className="grid2">
         <div className="panel stack-sm">
           <div className="row">
-            <span className="muted">{t("server.memory")}</span>
+            <span className="metric-name"><MemoryStick size={16} />{t("server.memory")}</span>
             <div className="spacer" />
             <b className="num">{s.stats ? `${formatMB(s.stats.memoryMB)} / ${formatMB(s.containerMemoryMB)}` : "–"}</b>
           </div>
-          <Meter value={s.stats?.memoryMB ?? 0} max={s.containerMemoryMB} />
+          <Meter label={t("server.memory")} value={s.stats?.memoryMB ?? 0} max={s.containerMemoryMB} />
         </div>
         <div className="panel stack-sm">
           <div className="row">
-            <span className="muted">{t("server.cpu")}</span>
+            <span className="metric-name"><Cpu size={16} />{t("server.cpu")}</span>
             <div className="spacer" />
             <b className="num">{s.stats ? `${Math.round(s.stats.cpuPercent)} %` : "–"}</b>
           </div>
-          <Meter value={s.stats?.cpuPercent ?? 0} max={s.cpus * 100} />
+          <Meter label="CPU" value={s.stats?.cpuPercent ?? 0} max={s.cpus * 100} />
         </div>
       </div>
 
       {mc && (
         <div className="panel stack">
-          <h2>{t("overview.playersTitle", { online: s.players.online, max: s.properties.maxPlayers })}</h2>
+          <h2><Users size={18} />{t("overview.playersTitle", { online: s.players.online, max: s.properties.maxPlayers })}</h2>
           {s.players.names.length ? (
             <div className="chips">
               {s.players.names.map((n) => (

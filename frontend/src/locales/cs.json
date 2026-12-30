@@ -33,20 +33,21 @@
     "advanced": "Expertní režim",
     "advancedHint": "Zobrazit všude pokročilé možnosti",
     "language": "Jazyk",
-    "logout": "Odhlásit"
+    "logout": "Odhlásit",
+    "menu": "Nabídka"
   },
   "setup": {
     "stepAccount": "Heslo",
     "stepLimits": "Výkon",
     "welcome": "Vítej v ZimaMC",
-    "intro": "Vlastní Minecraft server na pár kliknutí. Nejdřív si zvol heslo, které tuhle stránku ochrání.",
+    "intro": "Nejdřív si nastav heslo pro přístup ke správě herních serverů.",
     "password": "Heslo",
     "passwordAgain": "Heslo znovu",
     "passwordHint": "Aspoň 6 znaků. Budeš ho potřebovat při otevření ZimaMC.",
     "mismatch": "Hesla se neshodují.",
     "continue": "Pokračovat",
-    "limitsTitle": "Kolik může Minecraft využít?",
-    "limitsText": "Minecraft servery umí spotřebovat hodně paměti i procesoru. Nastav, kolik z tohoto počítače smí používat dohromady, aby ZimaOS a ostatní aplikace běžely dál bez zadrhávání.",
+    "limitsTitle": "Kolik výkonu můžou servery využít?",
+    "limitsText": "Nastav společný limit pro paměť a procesor, aby zbyl výkon i pro ostatní aplikace.",
     "finish": "Začít používat ZimaMC"
   },
   "login": {
@@ -163,20 +164,20 @@
   },
   "themes": {
     "zimaos": {
-      "name": "Zinc (Výchozí)",
-      "text": "Čistý shadcn/ui Zinc inset dashboard se světlým i tmavým režimem."
+      "name": "Zinc (výchozí)",
+      "text": "Světlý, tmavý nebo podle systému."
     },
     "minecraft": {
       "name": "Minecraft Klasika",
-      "text": "Původní kostičkovaný tmavý motiv s travnatým pruhem."
+      "text": "Hranaté prvky a travnatý pruh."
     },
     "nordic": {
       "name": "Rose & Stone",
-      "text": "Teplý světlý stone motiv s výrazným růžovo-karmínovým akcentem."
+      "text": "Teplé světlé tóny s růžovými detaily."
     },
     "obsidian": {
       "name": "Noir & Orange",
-      "text": "Čistě černý motiv s výrazným oranžovým akcentem."
+      "text": "Černá s oranžovými detaily."
     }
   },
   "colorSchemes": {
@@ -186,11 +187,11 @@
     },
     "light": {
       "name": "Světlý",
-      "text": "Vždy používat světlý vzhled ZimaOS."
+      "text": "Vždy používat světlý režim."
     },
     "dark": {
       "name": "Tmavý",
-      "text": "Vždy používat tmavý vzhled ZimaOS."
+      "text": "Vždy používat tmavý režim."
     }
   },
   "gameOpts": {
@@ -225,7 +226,10 @@
     "filterAll": "Vše",
     "filterRunning": "Běžící",
     "noMatches": "Žádný server neodpovídá filtru.",
-    "clearFilters": "Zobrazit všechny servery"
+    "clearFilters": "Zobrazit všechny servery",
+    "memoryLimit": "Limit RAM",
+    "diskShort": "Disk",
+    "searchShort": "Hledat servery…"
   },
   "newServer": {
     "title": "Vytvořit server",
@@ -624,11 +628,11 @@
   },
   "global": {
     "title": "Nastavení",
-    "appearanceTitle": "Vzhled a motivy",
-    "appearanceText": "Vyber si design rozhraní. ZimaOS Nativní ladí se ZimaOS a umí světlý i tmavý režim.",
-    "colorSchemeLabel": "Barevný režim (ZimaOS Nativní)",
+    "appearanceTitle": "Vzhled",
+    "appearanceText": "Vyber si motiv. Změny se uloží automaticky.",
+    "colorSchemeLabel": "Barevný režim",
     "limitsTitle": "Limit výkonu",
-    "limitsText": "Kolik z tohoto počítače smí všechny Minecraft servery využít dohromady.",
+    "limitsText": "Kolik výkonu počítače můžou využít všechny servery dohromady.",
     "reservedNow": "Běžícím serverům je teď dohromady povoleno {{mem}}.",
     "suggested": "Použít doporučené hodnoty",
     "networkTitle": "Síť",
@@ -774,8 +778,8 @@
   },
   "windows": {
     "getDocker": "Stáhnout Docker Desktop",
-    "stayOn": "ZimaMC běží na tomhle počítači: servery jsou online jen dokud je zapnutý a nespí. Docker Desktop musí běžet.",
-    "stayOnApp": "ZimaMC běží na tomhle počítači: servery jsou online, jen dokud je zapnutý a nespí. Po zavření okna běží ZimaMC dál v ikoně u hodin."
+    "stayOn": "Aby servery běžely, nech počítač zapnutý bez uspání a Docker Desktop spuštěný.",
+    "stayOnApp": "Servery běží, dokud je počítač zapnutý a nespí. Po zavření okna najdeš ZimaMC u hodin."
   },
   "storage": {
     "where": "Kam ho uložit",

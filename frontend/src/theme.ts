@@ -1,11 +1,13 @@
 import type { ColorSchemePref, ThemeId } from "./api";
 
 export const THEMES: { id: ThemeId; supportsLight: boolean; preview: { bg: string; sidebar: string; panel: string; accent: string } }[] = [
-  { id: "zimaos", supportsLight: true, preview: { bg: "#0C0C0F", sidebar: "#09090B", panel: "#18181B", accent: "#FAFAFA" } },
+  { id: "zimaos", supportsLight: true, preview: { bg: "#09090B", sidebar: "#101012", panel: "#151517", accent: "#FAFAFA" } },
   { id: "minecraft", supportsLight: false, preview: { bg: "#121212", sidebar: "#000000", panel: "#1E1E1F", accent: "#52A535" } },
   { id: "nordic", supportsLight: false, preview: { bg: "#FFFFFF", sidebar: "#F5F5F4", panel: "#F5F5F4", accent: "#E11D48" } },
   { id: "obsidian", supportsLight: false, preview: { bg: "#09090B", sidebar: "#000000", panel: "#18181B", accent: "#F97316" } },
 ];
+
+export type Appearance = { theme: ThemeId; colorScheme: ColorSchemePref };
 
 const THEME_KEY = "zimamc-theme";
 const SCHEME_KEY = "zimamc-color-scheme";

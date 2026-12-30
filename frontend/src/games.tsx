@@ -1,4 +1,12 @@
-import type { GameId, ServerType } from "./api";
+import { useTranslation } from "react-i18next";
+import { Box, Cog, MountainSnow, Sprout, Swords, Trees } from "lucide-react";
+import minecraft from "./art/minecraft.webp";
+import pumpkin from "./art/pumpkin.webp";
+import valheim from "./art/valheim.webp";
+import factorio from "./art/factorio.webp";
+import palworld from "./art/palworld.webp";
+import terraria from "./art/terraria.webp";
+import type { GameId, Server, ServerType } from "./api";
 
 export const GAMES: {
   id: GameId;
@@ -94,67 +102,42 @@ export function overheadForType(type: ServerType, memoryMB: number) {
   }
 }
 
-/** Crisp ZimaOS-style squircle app icon for each game & engine. */
-export function GameIcon({ game, type, size = 36 }: { game?: GameId; type?: ServerType; size?: number }) {
-  const g = game ?? (type ? gameOf(type) : "minecraft");
-  const r = Math.round(size * 0.24);
-  if (type === "PUMPKIN") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
-        <rect width="40" height="40" rx={r} fill="#EA580C" />
-        <rect x="9" y="13" width="22" height="17" rx="6" fill="#FFF7ED" fillOpacity="0.95" />
-        <path d="M20 13C20 10.5 21.4 9 23.5 8.5" stroke="#BBF7D0" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M21.5 16.5L16.5 22.5H20.3L18.5 27L23.5 21H19.7L21.5 16.5Z" fill="#EA580C" />
-      </svg>
-    );
-  }
-  switch (g) {
-    case "valheim":
-      return (
-        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
-          <rect width="40" height="40" rx={r} fill="#0F4C81" />
-          <path d="M20 8L30 12.2V20.5C30 26.4 25.8 30.8 20 32.5C14.2 30.8 10 26.4 10 20.5V12.2L20 8Z" fill="#FFFFFF" fillOpacity="0.14" stroke="#E0F2FE" strokeWidth="2" />
-          <path d="M15 15.5L20 26.5L25 15.5" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "factorio":
-      return (
-        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
-          <rect width="40" height="40" rx={r} fill="#B45309" />
-          <circle cx="20" cy="20" r="5.5" stroke="#FEF3C7" strokeWidth="2.8" />
-          <path
-            d="M20 9V12.5M20 27.5V31M9 20H12.5M27.5 20H31M12.2 12.2L14.7 14.7M25.3 25.3L27.8 27.8M27.8 12.2L25.3 14.7M14.7 25.3L12.2 27.8"
-            stroke="#FEF3C7"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case "palworld":
-      return (
-        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
-          <rect width="40" height="40" rx={r} fill="#1D4ED8" />
-          <circle cx="20" cy="20" r="10.5" stroke="#DBEAFE" strokeWidth="2.2" />
-          <path d="M9.8 20H30.2" stroke="#DBEAFE" strokeWidth="2.2" />
-          <circle cx="20" cy="20" r="3.6" fill="#FFFFFF" stroke="#1D4ED8" strokeWidth="1.6" />
-        </svg>
-      );
-    case "terraria":
-      return (
-        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
-          <rect width="40" height="40" rx={r} fill="#15803D" />
-          <path d="M20 8.5C15.2 8.5 11.8 12 11.8 16.2C11.8 19.2 13.5 21.8 16 23V31H24V23C26.5 21.8 28.2 19.2 28.2 16.2C28.2 12 24.8 8.5 20 8.5Z" fill="#DCFCE7" />
-          <path d="M20 22V31" stroke="#15803D" strokeWidth="2.8" strokeLinecap="round" />
-        </svg>
-      );
-    default:
-      return (
-        <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
-          <rect width="40" height="40" rx={r} fill="#2E6B24" />
-          <path d="M20 9L30 14.5V25.5L20 31L10 25.5V14.5L20 9Z" fill="#7C5438" />
-          <path d="M10 14.5L20 20L30 14.5L20 9L10 14.5Z" fill="#65B741" />
-          <path d="M20 20V31L30 25.5V14.5L20 20Z" fill="#5D3E28" />
-        </svg>
-      );
-  }
+const scenes = {
+  minecraft: { image: minecraft, icon: Box },
+  pumpkin: { image: pumpkin, icon: Sprout },
+  valheim: { image: valheim, icon: Swords },
+  factorio: { image: factorio, icon: Cog },
+  palworld: { image: palworld, icon: MountainSnow },
+  terraria: { image: terraria, icon: Trees },
+};
+
+type GameProps = { game: GameId; type?: ServerType };
+
+export function GameArt({ game, type }: GameProps) {
+  const scene = scenes[type === "PUMPKIN" ? "pumpkin" : game];
+  return <img className="game-art" src={scene.image} alt="" draggable={false} />;
+}
+
+export function GameIcon({ game, type, size = 16 }: GameProps & { size?: number }) {
+  const Icon = scenes[type === "PUMPKIN" ? "pumpkin" : game].icon;
+  return <Icon size={size} aria-hidden="true" />;
+}
+
+/** Keep game, engine and version together wherever the same server appears. */
+export function ServerArtwork({ server }: { server: Server }) {
+  const { t } = useTranslation();
+  const { type, version } = server;
+  const game = server.game ?? gameOf(type);
+  return (
+    <>
+      <GameArt game={game} type={type} />
+      <span className="game-caption">
+        <GameIcon game={game} type={type} />
+        <strong>{t(`games.${game}.name`)}</strong>
+        <span>·</span>
+        <span>{t(`types.${type}.name`)}{version && version !== "latest" ? ` ${version}` : ""}</span>
+        {isRustMinecraft(type) && <span className="engine-tag">Rust</span>}
+      </span>
+    </>
+  );
 }
