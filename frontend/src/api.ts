@@ -91,7 +91,8 @@ export interface SystemInfo {
   /** "native": servers are plain Java processes (desktop app); "docker": containers. */
   runtime: "docker" | "native";
   platform: string;
-  host: { memoryMB: number; cpus: number };
+  host: { memoryMB: number; usedMemoryMB?: number; memoryPercent?: number; cpus: number; loadPercent?: number };
+  zimamcMemoryMB?: number;
   suggestedLimits: { memoryMB: number; cpus: number };
   settings: {
     language: string;

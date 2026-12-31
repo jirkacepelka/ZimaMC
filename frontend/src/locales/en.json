@@ -23,6 +23,7 @@
     "pressCtrlC": "Press Ctrl+C"
   },
   "app": {
+    "connecting": "Connecting to ZimaMC…",
     "unreachableTitle": "Can't reach ZimaMC",
     "unreachable": "The ZimaMC app isn't responding. Check that it is running in ZimaOS, then try again."
   },
@@ -229,7 +230,11 @@
     "clearFilters": "Show all servers",
     "memoryLimit": "RAM limit",
     "diskShort": "Disk used",
-    "searchShort": "Search servers…"
+    "searchShort": "Search servers…",
+    "hostMemory": "Host RAM",
+    "zimamcMemory": "ZimaMC UI",
+    "highLoadWarn": "High host load (RAM {{ram}} %). ZimaMC stays prioritized over game servers.",
+    "highLoadCrit": "Critical host RAM ({{ram}} %). Consider stopping a server to prevent freezes."
   },
   "newServer": {
     "title": "Create a server",

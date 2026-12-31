@@ -158,6 +158,10 @@ export class DockerManager implements Runtime {
           Memory: memBytes,
           MemorySwap: memBytes,
           NanoCpus: Math.round(s.cpus * 1e9),
+          // Give ZimaMC UI/API (and ZimaOS) priority when the host is busy;
+          // game servers still use 100% of idle CPU when nothing else contends.
+          CpuShares: 512,
+          OomScoreAdj: 300,
           // Retry a crash a few times, then stay down so the UI can show "crashed".
           // Starting after a reboot is handled by ZimaMC itself (autoStart).
           RestartPolicy: { Name: "on-failure", MaximumRetryCount: 3 },

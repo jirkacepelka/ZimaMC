@@ -87,9 +87,13 @@ export default function Dashboard() {
   const [gameFilter, setGameFilter] = useState<GameId | "all">("all");
   const [onlyRunning, setOnlyRunning] = useState(false);
 
-  usePoll(() => reloadSystem().catch(() => {}), 3000);
+  usePoll(() => reloadSystem().catch(() => {}), 6000);
 
   const usage = system?.usage;
+  const hostMemPct = system?.host.memoryPercent ?? 0;
+  const hostLoadPct = system?.host.loadPercent ?? 0;
+  const hostCritical = hostMemPct >= 90;
+  const hostHighLoad = hostCritical || hostMemPct >= 80 || hostLoadPct >= 85;
   const running = servers?.filter(isUp).length ?? 0;
 
   const presentGames = servers
@@ -121,6 +125,11 @@ export default function Dashboard() {
               </a>
             </>
           )}
+        </div>
+      )}
+      {hostHighLoad && (
+        <div className={`notice ${hostCritical ? "error" : "warn"}`} role="status">
+          {t(hostCritical ? "dashboard.highLoadCrit" : "dashboard.highLoadWarn", { ram: hostMemPct })}
         </div>
       )}
       <div className="page-head">

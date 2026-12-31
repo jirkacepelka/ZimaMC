@@ -18,6 +18,7 @@ FROM node:22-alpine
 WORKDIR /app
 # ZIMAMC_IN_CONTAINER: only folders mounted into this container are real disks (see storage.ts).
 ENV NODE_ENV=production \
+    NODE_OPTIONS="--max-old-space-size=96" \
     PORT=8765 \
     DATA_DIR=/DATA/AppData/zimamc \
     STATIC_DIR=/app/frontend/dist \

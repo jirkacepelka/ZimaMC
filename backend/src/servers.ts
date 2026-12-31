@@ -743,10 +743,17 @@ export class Servers {
 }
 
 let diskCache: { at: number; bytes: number } | undefined;
-async function dirSizeCached(dirs: string[]) {
-  if (diskCache && Date.now() - diskCache.at < 60_000) return diskCache.bytes;
-  let bytes = 0;
-  for (const d of dirs) bytes += await dirSize(d).catch(() => 0);
-  diskCache = { at: Date.now(), bytes };
-  return diskCache.bytes;
+let diskScan: Promise<void> | undefined;
+function dirSizeCached(dirs: string[]): number {
+  const stale = !diskCache || Date.now() - diskCache.at > 120_000;
+  if (stale && !diskScan) {
+    diskScan = (async () => {
+      let bytes = 0;
+      for (const d of dirs) bytes += await dirSize(d).catch(() => 0);
+      diskCache = { at: Date.now(), bytes };
+    })().finally(() => {
+      diskScan = undefined;
+    });
+  }
+  return diskCache?.bytes ?? 0;
 }

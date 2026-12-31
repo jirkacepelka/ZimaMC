@@ -23,6 +23,7 @@
     "pressCtrlC": "Stiskni Ctrl+C"
   },
   "app": {
+    "connecting": "Připojuji se k ZimaMC…",
     "unreachableTitle": "ZimaMC neodpovídá",
     "unreachable": "Aplikace ZimaMC neodpovídá. Zkontroluj, že v ZimaOS běží, a zkus to znovu."
   },
@@ -229,7 +230,11 @@
     "clearFilters": "Zobrazit všechny servery",
     "memoryLimit": "Limit RAM",
     "diskShort": "Disk",
-    "searchShort": "Hledat servery…"
+    "searchShort": "Hledat servery…",
+    "hostMemory": "RAM hostitele",
+    "zimamcMemory": "ZimaMC UI",
+    "highLoadWarn": "Vysoké zatížení systému (RAM {{ram}} %). ZimaMC má přednost před herními servery.",
+    "highLoadCrit": "Kriticky málo RAM ({{ram}} %). Zvaž vypnutí některého serveru, aby systém nezamrzl."
   },
   "newServer": {
     "title": "Vytvořit server",

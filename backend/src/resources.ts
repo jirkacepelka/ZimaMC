@@ -24,16 +24,44 @@ function readCgroupMemoryLimit(): number | undefined {
 
 export interface HostInfo {
   memoryMB: number;
+  usedMemoryMB: number;
+  memoryPercent: number;
   cpus: number;
+  loadPercent: number;
+}
+
+/** Accurate Linux host memory usage (excludes reclaimable page cache via MemAvailable). */
+function readLinuxMemUsage(): { totalMB: number; usedMB: number } | undefined {
+  if (process.platform !== "linux") return undefined;
+  try {
+    const text = fs.readFileSync("/proc/meminfo", "utf8");
+    const totalKB = Number(text.match(/^MemTotal:\s+(\d+)/m)?.[1]);
+    const availKB = Number(text.match(/^MemAvailable:\s+(\d+)/m)?.[1]);
+    if (Number.isFinite(totalKB) && totalKB > 0 && Number.isFinite(availKB)) {
+      const totalMB = Math.floor(totalKB / 1024);
+      const usedMB = Math.max(0, Math.round((totalKB - availKB) / 1024));
+      return { totalMB, usedMB };
+    }
+  } catch {
+    /* not available */
+  }
+  return undefined;
 }
 
 export function hostInfo(dockerInfo?: { MemTotal?: number; NCPU?: number }): HostInfo {
   // Docker's view of the host is the most accurate when running in a container.
+  const linux = readLinuxMemUsage();
   const memoryMB = dockerInfo?.MemTotal
     ? Math.floor(dockerInfo.MemTotal / 1024 / 1024)
-    : Math.min(Math.floor(os.totalmem() / 1024 / 1024), readCgroupMemoryLimit() ?? Infinity);
+    : linux?.totalMB ?? Math.min(Math.floor(os.totalmem() / 1024 / 1024), readCgroupMemoryLimit() ?? Infinity);
+  const usedMemoryMB = linux
+    ? Math.min(memoryMB, linux.usedMB)
+    : Math.max(0, Math.round((os.totalmem() - os.freemem()) / 1024 / 1024));
+  const memoryPercent = memoryMB > 0 ? Math.min(100, Math.round((usedMemoryMB / memoryMB) * 100)) : 0;
   const cpus = dockerInfo?.NCPU ?? os.availableParallelism();
-  return { memoryMB, cpus };
+  const load1 = os.loadavg()[0] ?? 0;
+  const loadPercent = cpus > 0 ? Math.min(100, Math.round((load1 / cpus) * 100)) : 0;
+  return { memoryMB, usedMemoryMB, memoryPercent, cpus, loadPercent };
 }
 
 /** Suggested global limit on first run: leave a quarter of the machine for ZimaOS and other apps. */

@@ -1,4 +1,4 @@
-import { Activity, CirclePlus, Cpu, Globe, HardDrive, LogOut, MemoryStick, Menu, Monitor, Server, Settings, SlidersHorizontal, X } from "lucide-react";
+import { Activity, AlertTriangle, CirclePlus, Cpu, Globe, HardDrive, LoaderCircle, LogOut, MemoryStick, Menu, Monitor, Server, Settings, SlidersHorizontal, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -20,10 +20,29 @@ function SystemUsage({ system }: { system: SystemInfo }) {
   const { usage, host } = system;
   const memory = usage.limits.memoryMB || host.memoryMB;
   const cores = usage.limits.cpus || host.cpus;
+  const hostMemPct = host.memoryPercent ?? 0;
+  const hostLoadPct = host.loadPercent ?? 0;
+  const critical = hostMemPct >= 90;
+  const highLoad = critical || hostMemPct >= 80 || hostLoadPct >= 85;
 
   return (
     <section className="sys-widget">
       <h2><Activity size={16} />{t("dashboard.systemStatus")}</h2>
+      {highLoad && (
+        <div className={`notice ${critical ? "error" : "warn"}`} style={{ padding: "8px 10px", fontSize: 12 }}>
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          <span>{t(critical ? "dashboard.highLoadCrit" : "dashboard.highLoadWarn", { ram: hostMemPct })}</span>
+        </div>
+      )}
+      {host.usedMemoryMB !== undefined && (
+        <div className="stack-sm">
+          <div className="sys-row">
+            <Monitor size={16} /> {t("dashboard.hostMemory")}
+            <span className="num">{hostMemPct}% <span className="muted">({formatMB(host.usedMemoryMB)})</span></span>
+          </div>
+          <Meter label={t("dashboard.hostMemory")} value={host.usedMemoryMB} max={host.memoryMB} />
+        </div>
+      )}
       <div className="stack-sm" title={t("dashboard.reserved", { mem: formatMB(usage.reserved.memoryMB) })}>
         <div className="sys-row">
           <MemoryStick size={16} /> RAM
@@ -42,6 +61,12 @@ function SystemUsage({ system }: { system: SystemInfo }) {
         <HardDrive size={16} /> {t("dashboard.diskShort")}
         <span className="num">{formatBytes(usage.diskBytes)}</span>
       </div>
+      {system.zimamcMemoryMB !== undefined && (
+        <div className="sys-row muted" style={{ fontSize: 12 }}>
+          <span>{t("dashboard.zimamcMemory")}</span>
+          <span className="num">{system.zimamcMemoryMB} MB</span>
+        </div>
+      )}
       {system.docker && system.platform === "win32" && (
         <p className="host-tip">
           <Monitor size={15} />
@@ -124,7 +149,15 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  if (phase === "loading" || (phase === "ready" && !system)) return <div className="auth" />;
+  if (phase === "loading" || (phase === "ready" && !system))
+    return (
+      <div className="auth">
+        <div className="row muted" role="status" style={{ gap: 10 }}>
+          <LoaderCircle className="spin" size={18} />
+          <span>{t("app.connecting")}</span>
+        </div>
+      </div>
+    );
   if (phase === "error")
     return (
       <div className="auth">

@@ -134,8 +134,16 @@ export async function buildApp(deps: AppDeps = {}) {
 
   // ---- System & settings ----
 
-  app.get("/api/system", async () => {
+  let runtimeInfoCache: { at: number; info?: { MemTotal?: number; NCPU?: number } } | undefined;
+  const cachedRuntimeInfo = async () => {
+    if (runtimeInfoCache && Date.now() - runtimeInfoCache.at < 60_000) return runtimeInfoCache.info;
     const info = await runtime.info().catch(() => undefined);
+    runtimeInfoCache = { at: Date.now(), info };
+    return info;
+  };
+
+  app.get("/api/system", async () => {
+    const info = await cachedRuntimeInfo();
     const host = hostInfo(info);
     const { auth: _a, cloudflare, playit: pl, ...settings } = store.settings;
     return {
@@ -144,6 +152,7 @@ export async function buildApp(deps: AppDeps = {}) {
       runtime: runtime.kind,
       platform: process.platform,
       host,
+      zimamcMemoryMB: Math.round(process.memoryUsage().rss / 1024 / 1024),
       suggestedLimits: defaultLimits(host),
       settings: { ...settings, cloudflareConnected: Boolean(cloudflare), playitConnected: Boolean(pl) },
       usage: await servers.usage(),
@@ -816,9 +825,20 @@ export async function buildApp(deps: AppDeps = {}) {
   const staticDir =
     deps.staticDir ?? process.env.STATIC_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
   if (fs.existsSync(staticDir)) {
-    await app.register(fastifyStatic, { root: staticDir, wildcard: false });
+    await app.register(fastifyStatic, {
+      root: staticDir,
+      wildcard: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.header("Cache-Control", "public, max-age=31536000, immutable");
+        } else {
+          res.header("Cache-Control", "no-cache");
+        }
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) return reply.status(404).send({ error: "not_found", params: {} });
+      reply.header("Cache-Control", "no-cache");
       return reply.sendFile("index.html");
     });
   }
