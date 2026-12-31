@@ -11,10 +11,9 @@ services:
     # Keep ZimaMC responsive even when game servers push CPU/RAM hard.
     cpu_shares: 2048
     oom_score_adj: -200
-    mem_reservation: 64m
+    mem_reservation: 32m
     environment:
       PORT: "8765"
-      NODE_OPTIONS: "--max-old-space-size=96"
       # The data folder is mounted at the same path as on the host, because the
       # Minecraft servers run as separate containers that mount it too.
       DATA_DIR: /DATA/AppData/zimamc

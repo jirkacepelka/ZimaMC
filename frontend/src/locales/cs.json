@@ -35,7 +35,9 @@
     "advancedHint": "Zobrazit všude pokročilé možnosti",
     "language": "Jazyk",
     "logout": "Odhlásit",
-    "menu": "Nabídka"
+    "menu": "Nabídka",
+    "requestFeature": "Navrhnout funkci",
+    "reportBug": "Nahlásit chybu"
   },
   "setup": {
     "stepAccount": "Heslo",

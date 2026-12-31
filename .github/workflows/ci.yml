@@ -26,6 +26,8 @@ jobs:
       - run: npm test
       - run: npm run check-locales -w frontend
       - run: npm run build
+      - name: Rust backend (tests & release check)
+        run: cargo test --manifest-path backend-rs/Cargo.toml
       - name: Desktop app (typecheck and bundle)
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"

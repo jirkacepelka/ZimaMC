@@ -5,3 +5,4 @@ data/
 .DS_Store
 desktop/release/
 desktop/build/
+backend-rs/target/

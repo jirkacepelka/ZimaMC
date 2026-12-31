@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, CirclePlus, Cpu, Globe, HardDrive, LoaderCircle, LogOut, MemoryStick, Menu, Monitor, Server, Settings, SlidersHorizontal, X } from "lucide-react";
+import { Activity, AlertTriangle, Bug, CirclePlus, Cpu, Globe, HardDrive, Lightbulb, LoaderCircle, LogOut, MemoryStick, Menu, Monitor, Server, Settings, SlidersHorizontal, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -200,6 +200,26 @@ export default function App() {
           {system && <SystemUsage system={system} />}
           <div className="spacer" />
           <div className="nav-controls">
+            <div className="nav-footer-row" style={{ justifyContent: "space-between", paddingBottom: 2 }}>
+              <a
+                className="link"
+                href="https://github.com/jirkacepelka/ZimaMC/issues/new?template=feature_request.yml"
+                target="_blank"
+                rel="noreferrer"
+                style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+              >
+                <Lightbulb size={14} />{t("nav.requestFeature")}
+              </a>
+              <a
+                className="link"
+                href="https://github.com/jirkacepelka/ZimaMC/issues/new?template=bug_report.yml"
+                target="_blank"
+                rel="noreferrer"
+                style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+              >
+                <Bug size={14} />{t("nav.reportBug")}
+              </a>
+            </div>
             <label className="check" title={t("nav.advancedHint")}>
               <SlidersHorizontal size={16} />
               <span>{t("nav.advanced")}</span>

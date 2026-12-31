@@ -5,3 +5,4 @@ data
 .git
 *.log
 desktop
+backend-rs/target
