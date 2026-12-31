@@ -298,7 +298,13 @@
     "backupsOn": "Every day (recommended)",
     "backupsOnText": "Keeps the last 7 days. Only changes take extra space.",
     "backupsOff": "No backups",
-    "backupsOffText": "You can turn them on later, or back up by hand."
+    "backupsOffText": "You can turn them on later, or back up by hand.",
+    "importLabel": "Import existing server (optional)",
+    "importPick": "Upload archive (.zip / .tar.gz)",
+    "importHint": "Upload a zipped world or full server folder to migrate it here.",
+    "importing": "Importing server files…",
+    "importingHint": "Uploading and unpacking your archive. Larger worlds can take a minute.",
+    "imported": "Server imported and starting now."
   },
   "tabs": {
     "label": "Server sections",
@@ -521,6 +527,8 @@
   "files": {
     "location": "Location",
     "newFolder": "New folder",
+    "downloadAll": "Download all (.tar.gz)",
+    "downloadFolder": "Download folder (.tar.gz)",
     "upload": "Upload files",
     "uploading": "Uploading…",
     "uploaded_one": "{{count}} file uploaded.",
@@ -735,7 +743,11 @@
     "java_download_failed": "Java could not be downloaded. Check the internet connection.",
     "docker_required_for_game": "This game ({{game}}) requires Docker (ZimaOS or Docker Desktop on Windows) to run.",
     "invalid_wasm_plugin": "Pumpkin plugins must be .wasm files.",
-    "invalid_url": "Enter a valid https:// URL to a .wasm plugin file."
+    "invalid_url": "Enter a valid https:// URL.",
+    "invalid_addon_file": "Unsupported file type for this server.",
+    "invalid_archive": "Upload a .zip, .tar.gz or .tgz archive.",
+    "empty_folder": "This folder is empty.",
+    "server_running": "Stop the server first."
   },
   "activity": {
     "label": "Server activity",
@@ -778,6 +790,20 @@
     "installedTitle": "Installed .wasm plugins",
     "none": "No .wasm plugins installed yet. Upload one above or browse Pumpkin Market.",
     "uploaded": "Plugin uploaded."
+  },
+  "addons": {
+    "directTitle": "Install from URL or file",
+    "directHint": "Upload {{exts}} files directly or paste an HTTPS link. Files go into {{dir}}/.",
+    "uploadFile": "Upload ({{exts}})",
+    "urlLabel": "Direct HTTPS link",
+    "urlPlaceholder": "https://example.com/mod-or-plugin",
+    "installUrl": "Install from URL",
+    "uploaded": "Uploaded.",
+    "folder": "Folder",
+    "sourceLabel": "Source: {{source}}",
+    "openPage": "Open page",
+    "valheimBepinexWarn": "BepInEx mod support is currently off for this server. Enable it in Settings so Valheim loads mods.",
+    "factorioHint": "Factorio Mod Portal requires a Factorio account for downloads — open a mod's page to grab its .zip, then upload it or paste a direct link above."
   },
   "details": {
     "about": "Description",

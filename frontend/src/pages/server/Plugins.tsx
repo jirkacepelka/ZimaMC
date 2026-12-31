@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { Link2, LoaderCircle, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { del, get, post, type ContentInfo, type InstalledProject } from "../../api";
+import { ApiError, del, get, post, type ContentInfo, type InstalledProject } from "../../api";
 import { ProjectDetails, compact, useTagLabel } from "../../components/ProjectDetails";
 import { Confirm, useAction, useErrorText, useToast } from "../../ui";
 import type { ServerTabProps } from "../ServerPage";
@@ -40,6 +41,9 @@ export default function Plugins({ server, reload }: ServerTabProps) {
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const tagLabel = useTagLabel();
   const nav = useNavigate();
   const [content, setContent] = useState<Record<string, ContentInfo>>({});
@@ -112,6 +116,40 @@ export default function Plugins({ server, reload }: ServerTabProps) {
       toast(extra > 0 ? t("plugins.installedWithDeps", { name: h.title, count: extra }) : t("plugins.installed", { name: h.title }));
       setHits((hs) => hs?.map((x) => (r.installed.some((i) => i.projectId === x.projectId) ? { ...x, installed: true } : x)) ?? null);
       afterChange(r.restartNeeded);
+    }
+  };
+
+  const installUrl = async () => {
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    const r = await run(() => post<{ fileName: string; restartNeeded: boolean }>(`/api/servers/${server.id}/projects/url`, { url: trimmed }));
+    if (r) {
+      setUrl("");
+      toast(t("plugins.installed", { name: r.fileName }));
+      afterChange(r.restartNeeded);
+    }
+  };
+
+  const uploadJars = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      for (const f of Array.from(files)) fd.append("file", f);
+      const res = await fetch(`/api/servers/${server.id}/projects/upload`, {
+        method: "POST",
+        credentials: "same-origin",
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(data.error ?? "internal", data.params ?? {}, res.status);
+      toast(t("addons.uploaded"));
+      afterChange(Boolean(data.restartNeeded));
+    } catch (e) {
+      toast(errorText(e), true);
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
   };
 
@@ -194,6 +232,39 @@ export default function Plugins({ server, reload }: ServerTabProps) {
           </div>
         )}
         {(installed.length > 0 || manual.length > 0) && <p className="hint">{t("plugins.settingsHint")}</p>}
+      </div>
+
+      <div className="panel stack">
+        <div className="row">
+          <div className="stack-sm" style={{ flex: 1, minWidth: 0 }}>
+            <h2>{t("addons.directTitle")}</h2>
+            <p className="hint">{t("addons.directHint", { exts: ".jar", dir: word })}</p>
+          </div>
+          <input ref={fileRef} type="file" accept=".jar" multiple hidden onChange={(e) => void uploadJars(e.target.files)} />
+          <button type="button" className="btn stone" disabled={uploading || busy} onClick={() => fileRef.current?.click()}>
+            {uploading ? <LoaderCircle className="spin" size={15} /> : <Upload size={15} />}
+            {uploading ? t("files.uploading") : t("addons.uploadFile", { exts: ".jar" })}
+          </button>
+        </div>
+        <form
+          className="cmd"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void installUrl();
+          }}
+        >
+          <input
+            type="url"
+            value={url}
+            placeholder={t("addons.urlPlaceholder")}
+            aria-label={t("addons.urlLabel")}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <button className="btn" disabled={busy || uploading || !url.trim()}>
+            {busy ? <LoaderCircle className="spin" size={15} /> : <Link2 size={15} />}
+            {t("addons.installUrl")}
+          </button>
+        </form>
       </div>
 
       <div className="panel stack">

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { addonSpec } from "../src/addons.js";
 import { dockerSpec, gameOf, metaFor, writePumpkinConfig } from "../src/games.js";
 import { containerMemoryMB } from "../src/resources.js";
 import type { ServerConfig } from "../src/store.js";
@@ -98,5 +99,18 @@ describe("multi-game & Rust Minecraft (Pumpkin)", () => {
     expect(terraria.image).toContain("terraria");
     expect(terraria.portBindings["7777/tcp"]).toEqual([{ HostPort: "7777" }]);
     expect(terraria.env.AUTOCREATE).toBe("3");
+  });
+
+  it("marks Valheim, Palworld, and Terraria as native-ready and configures addon specs", () => {
+    expect(metaFor("VALHEIM").supportsNative).toBe(true);
+    expect(metaFor("PALWORLD").supportsNative).toBe(true);
+    expect(metaFor("TERRARIA").supportsNative).toBe(true);
+    expect(metaFor("FACTORIO").supportsNative).toBe(false);
+
+    expect(addonSpec("PUMPKIN")?.extensions).toContain(".wasm");
+    expect(addonSpec("VALHEIM")?.extensions).toContain(".dll");
+    expect(addonSpec("TERRARIA")?.extensions).toContain(".dll");
+    expect(addonSpec("FACTORIO")?.extensions).toContain(".zip");
+    expect(addonSpec("VANILLA")).toBeNull();
   });
 });

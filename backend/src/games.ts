@@ -83,7 +83,7 @@ export function metaFor(type: ServerType): GameMeta {
         minMemoryMB: 2048,
         memoryOverheadMB: () => 512,
         defaultMaxPlayers: 10,
-        supportsNative: false,
+        supportsNative: true,
         supportsRcon: false,
         supportsPlayers: false,
       };
@@ -111,7 +111,7 @@ export function metaFor(type: ServerType): GameMeta {
         minMemoryMB: 4096,
         memoryOverheadMB: () => 1024,
         defaultMaxPlayers: 16,
-        supportsNative: false,
+        supportsNative: true,
         supportsRcon: true,
         supportsPlayers: false,
       };
@@ -125,7 +125,7 @@ export function metaFor(type: ServerType): GameMeta {
         minMemoryMB: 512,
         memoryOverheadMB: () => 256,
         defaultMaxPlayers: 16,
-        supportsNative: false,
+        supportsNative: true,
         supportsRcon: false,
         supportsPlayers: false,
       };

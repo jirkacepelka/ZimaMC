@@ -12,10 +12,10 @@ import Backups from "./server/Backups";
 import Console from "./server/Console";
 import Domain from "./server/Domain";
 import Files from "./server/Files";
+import GameAddons from "./server/GameAddons";
 import Overview from "./server/Overview";
 import Players from "./server/Players";
 import Plugins from "./server/Plugins";
-import PumpkinPlugins from "./server/PumpkinPlugins";
 import Settings from "./server/Settings";
 
 export interface ServerTabProps {
@@ -53,13 +53,14 @@ function ServerDetails({ id }: { id: string }) {
       : !error && <p className="loading-text" role="status">{t("common.loading")}</p>}</main>;
   }
 
-  const pumpkin = server.type === "PUMPKIN";
-  const hasContent = pumpkin || supportsModrinth(server.type);
+  const hasGameAddons = ["PUMPKIN", "VALHEIM", "TERRARIA", "FACTORIO"].includes(server.type);
+  const hasContent = hasGameAddons || supportsModrinth(server.type);
   const hasPlayers = isJavaMinecraft(server.type);
+  const isPluginsLabel = ["PUMPKIN", "PAPER", "FOLIA", "TERRARIA"].includes(server.type);
   const tabs: [string, string, boolean, typeof LayoutDashboard][] = [
     ["", t("tabs.overview"), true, LayoutDashboard],
     ["console", t("tabs.console"), true, Terminal],
-    ["plugins", pumpkin || server.type === "PAPER" || server.type === "FOLIA" ? t("tabs.plugins") : t("tabs.mods"), hasContent, Puzzle],
+    ["plugins", isPluginsLabel ? t("tabs.plugins") : t("tabs.mods"), hasContent, Puzzle],
     ["players", t("tabs.players"), hasPlayers, Users],
     ["domain", t("tabs.domain"), true, Globe],
     ["backups", t("tabs.backups"), true, Archive],
@@ -140,7 +141,7 @@ function ServerDetails({ id }: { id: string }) {
           <Routes>
             <Route index element={<Overview {...props} />} />
             <Route path="console" element={<Console {...props} />} />
-            {hasContent && <Route path="plugins" element={pumpkin ? <PumpkinPlugins {...props} /> : <Plugins {...props} />} />}
+            {hasContent && <Route path="plugins" element={hasGameAddons ? <GameAddons {...props} /> : <Plugins {...props} />} />}
             {hasPlayers && <Route path="players" element={<Players {...props} />} />}
             <Route path="domain" element={<Domain {...props} />} />
             <Route path="backups" element={<Backups {...props} />} />

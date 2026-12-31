@@ -7,13 +7,13 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough, type Readable } from "node:stream";
 import { DATA_DIR } from "../config.js";
-import { gameOf, isRustMinecraft, metaFor, writePumpkinConfig } from "../games.js";
+import { defaultGameOptions, gameOf, isRustMinecraft, metaFor, writePumpkinConfig } from "../games.js";
 import { plainText } from "../minecraft.js";
 import { serverDir } from "../paths.js";
 import { ping } from "../ping.js";
 import { portFree } from "../ports.js";
 import { containerMemoryMB } from "../resources.js";
-import type { Runtime, ServerStats, ServerStatus } from "../runtime.js";
+import type { Runtime, ServerStage, ServerStats, ServerStatus } from "../runtime.js";
 import { HttpError, type ServerConfig } from "../store.js";
 import { downloadTo } from "./download.js";
 import { ensureJava, javaMajorFor, RUNTIME_DIR } from "./java.js";
@@ -21,6 +21,7 @@ import { ProcStats } from "./procstats.js";
 import { managedProperties, readProperty, writeServerFiles } from "./properties.js";
 import { RconClient } from "./rcon.js";
 import { installServer, type InstallContext } from "./software.js";
+import { ensureTShock, steamAppUpdate } from "./steamcmd.js";
 
 /**
  * Aikar's G1 settings, which Paper recommends (the Docker image's USE_AIKAR_FLAGS),
@@ -54,8 +55,8 @@ const STOP_TIMEOUT_MS = 90_000;
 /** A crashed server is started again this many times, like Docker's on-failure restart policy. */
 const MAX_RESTARTS = 3;
 
-/** "Done (12.345s)! For help, type "help"" — Java MC ready; Pumpkin prints "Started server" / "Listening on". */
-const DONE = /\bDone \(\d+[.,]\d+s\)!|Started server|Listening on\s+0\.0\.0\.0/i;
+/** Ready patterns across Java MC, Pumpkin, Valheim, Terraria TShock, and Palworld. */
+const DONE = /\bDone \(\d+[.,]\d+s\)!|Started server|Listening on\s+0\.0\.0\.0|Game server connected|DungeonDB Start|Server started|Listening on port/i;
 
 export interface NativeOptions {
   /** Java executable for a major version. Default: download Eclipse Temurin. */
@@ -163,6 +164,7 @@ export class NativeRuntime implements Runtime {
   readonly kind = "native" as const;
   readonly mapsPorts = false;
   pulling = new Map<string, number>();
+  stage = new Map<string, ServerStage>();
   /** Between the click on Start and the Java process running (downloads, server.properties). */
   private preparing = new Set<string>();
   private procs = new Map<string, Proc>();
@@ -305,6 +307,7 @@ export class NativeRuntime implements Runtime {
 
     if (isRustMinecraft(s.type)) {
       const { file: bin, url } = this.pumpkinBinary(s.version);
+      this.stage.set(s.id, "pulling");
       this.pulling.set(s.id, 0);
       try {
         if (!fs.existsSync(bin)) {
@@ -318,8 +321,109 @@ export class NativeRuntime implements Runtime {
         throw e;
       } finally {
         this.pulling.delete(s.id);
+        this.stage.delete(s.id);
       }
       await this.launch(s, bin, [], 0, true);
+      return;
+    }
+
+    if (s.type === "VALHEIM") {
+      const installDir = path.join(RUNTIME_DIR, "steam", "valheim");
+      const exe = path.join(installDir, process.platform === "win32" ? "valheim_server.exe" : "valheim_server.x86_64");
+      this.stage.set(s.id, "pulling");
+      this.pulling.set(s.id, 0);
+      try {
+        if (!fs.existsSync(exe)) {
+          await steamAppUpdate("896660", installDir, (pct) => this.pulling.set(s.id, pct), (l) => this.emit(s.id, l));
+        }
+      } finally {
+        this.pulling.delete(s.id);
+        this.stage.delete(s.id);
+      }
+      const opts = { ...defaultGameOptions("VALHEIM", s.name), ...(s.gameOptions ?? {}) };
+      const pass = String(opts.password || "valheim");
+      const safePass = pass.length >= 5 ? pass : `${pass}12345`.slice(0, 5);
+      const saveDir = path.join(dir, "config");
+      await fsp.mkdir(saveDir, { recursive: true });
+      const launchArgs = [
+        "-nographics",
+        "-batchmode",
+        "-name",
+        s.name,
+        "-port",
+        String(s.port),
+        "-world",
+        String(opts.worldName || "Dedicated"),
+        "-password",
+        safePass,
+        "-savedir",
+        saveDir,
+        "-public",
+        opts.public ? "1" : "0",
+        ...(opts.crossplay ? ["-crossplay"] : []),
+      ];
+      await this.launch(s, exe, launchArgs, 0, true, installDir);
+      return;
+    }
+
+    if (s.type === "PALWORLD") {
+      const installDir = path.join(RUNTIME_DIR, "steam", "palworld");
+      const exe = path.join(installDir, process.platform === "win32" ? "PalServer.exe" : "PalServer.sh");
+      this.stage.set(s.id, "pulling");
+      this.pulling.set(s.id, 0);
+      try {
+        if (!fs.existsSync(exe)) {
+          await steamAppUpdate("2394010", installDir, (pct) => this.pulling.set(s.id, pct), (l) => this.emit(s.id, l));
+        }
+      } finally {
+        this.pulling.delete(s.id);
+        this.stage.delete(s.id);
+      }
+      const opts = { ...defaultGameOptions("PALWORLD", s.name), ...(s.gameOptions ?? {}) };
+      const launchArgs = [
+        `-port=${s.port}`,
+        `-players=${s.properties.maxPlayers || 16}`,
+        "-useperfthreads",
+        "-NoAsyncLoadingThread",
+        "-UseMultithreadForDS",
+        ...(opts.community ? ["EpicApp=PalServer"] : []),
+      ];
+      await this.launch(s, exe, launchArgs, 0, true, installDir);
+      return;
+    }
+
+    if (s.type === "TERRARIA") {
+      this.stage.set(s.id, "pulling");
+      this.pulling.set(s.id, 0);
+      let exe: string;
+      try {
+        exe = await ensureTShock((pct) => this.pulling.set(s.id, pct), (l) => this.emit(s.id, l));
+      } finally {
+        this.pulling.delete(s.id);
+        this.stage.delete(s.id);
+      }
+      const opts = { ...defaultGameOptions("TERRARIA", s.name), ...(s.gameOptions ?? {}) };
+      const worldsDir = path.join(dir, "worlds");
+      const pluginsDir = path.join(dir, "ServerPlugins");
+      await fsp.mkdir(worldsDir, { recursive: true });
+      await fsp.mkdir(pluginsDir, { recursive: true });
+      const worldFile = path.join(worldsDir, `${String(opts.worldName || "world")}.wld`);
+      const launchArgs = [
+        "-port",
+        String(s.port),
+        "-maxplayers",
+        String(s.properties.maxPlayers || 16),
+        "-world",
+        worldFile,
+        "-worldname",
+        String(opts.worldName || "world"),
+        "-autocreate",
+        String(opts.worldSize || 2),
+        "-additionalplugins",
+        pluginsDir,
+        ...(opts.password ? ["-pass", String(opts.password)] : []),
+      ];
+      await this.launch(s, exe, launchArgs, 0, true, path.dirname(exe));
       return;
     }
 
@@ -344,7 +448,7 @@ export class NativeRuntime implements Runtime {
     await this.launch(s, java, args, 0, false);
   }
 
-  private async launch(s: ServerConfig, executable: string, args: string[], restarts: number, rawBinary = false) {
+  private async launch(s: ServerConfig, executable: string, args: string[], restarts: number, rawBinary = false, cwdOverride?: string) {
     const dir = serverDir(s.id);
     const rconInfo = { port: await freePort(), password: crypto.randomBytes(18).toString("base64url") };
     if (!rawBinary) await writeServerFiles(dir, managedProperties(s, rconInfo));
@@ -354,7 +458,7 @@ export class NativeRuntime implements Runtime {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const [k, v] of Object.entries(s.advanced.extraEnv ?? {})) if (/^[A-Z_][A-Z0-9_]*$/.test(k)) env[k] = String(v);
 
-    const child = spawn(executable, spawnArgs, { cwd: dir, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(executable, spawnArgs, { cwd: cwdOverride ?? dir, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     const pid = child.pid;
     if (!pid) {
       await new Promise((r) => child.once("error", r));
@@ -445,8 +549,15 @@ export class NativeRuntime implements Runtime {
     if (!p || !(await this.isRunning(id))) return;
     p.stopping = true;
     p.status = "stopping";
-    // "stop" on the console saves the world and exits; works even when RCON is not up yet.
-    p.child.stdin?.write("stop\n");
+    // Graceful stop: TShock uses "exit", Minecraft/Pumpkin use "stop", Steam servers handle SIGINT/SIGTERM.
+    if (p.config.type === "TERRARIA") p.child.stdin?.write("exit\n");
+    else if (p.config.type === "VALHEIM" || p.config.type === "PALWORLD") {
+      try {
+        p.child.kill("SIGINT");
+      } catch {
+        /* fallback to timeout */
+      }
+    } else p.child.stdin?.write("stop\n");
     const timeout = new Promise<"timeout">((r) => setTimeout(() => r("timeout"), STOP_TIMEOUT_MS).unref());
     if ((await Promise.race([p.exited, timeout])) === "timeout") {
       this.emit(id, "[ZimaMC] The server did not stop in time and was ended.");

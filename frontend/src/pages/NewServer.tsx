@@ -1,8 +1,8 @@
-import { ArrowRight, Check, LoaderCircle } from "lucide-react";
+import { ArrowRight, Check, FileArchive, LoaderCircle, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { formatMB, get, post, type GameId, type Server, type ServerType } from "../api";
+import { ApiError, formatBytes, formatMB, get, post, type GameId, type Server, type ServerType } from "../api";
 import { ChunkyPlanner } from "../components/ChunkyPlanner";
 import { ProgressBar } from "../components/ServerActivity";
 import { StoragePicker, useStorage } from "../components/StoragePicker";
@@ -71,8 +71,11 @@ export default function NewServer() {
   const [backups, setBackups] = useState(true);
   const [radius, setRadius] = useState<number | null>(null);
   const [port, setPort] = useState("");
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [busyPhase, setBusyPhase] = useState<"creating" | "importing">("creating");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const importRef = useRef<HTMLInputElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   useEffect(() => {
     feedback.current?.scrollIntoView({ block: "nearest" });
@@ -93,9 +96,9 @@ export default function NewServer() {
     Boolean(limits?.memoryMB) &&
     overheadForType(type, memoryMB) + (system?.usage.reserved.memoryMB ?? 0) > (limits?.memoryMB ?? 0);
 
-  const worldStep = supportsModrinth(type);
+  const worldStep = supportsModrinth(type) && !importFile;
   const showStorage = Boolean(storageInfo && (storageInfo.locations.length > 1 || advanced || storageInfo.mountHint));
-  const needsDocker = system?.runtime === "native" && !isMinecraft(type);
+  const needsDocker = system?.runtime === "native" && !(GAMES.find((g) => g.id === game)?.nativeReady ?? false);
 
   // Adjust default memory & players whenever game/engine changes
   useEffect(() => {
@@ -163,6 +166,7 @@ export default function NewServer() {
 
   const create = async () => {
     setBusy(true);
+    setBusyPhase("creating");
     setError("");
     try {
       type Problem = { error: string; params: Record<string, unknown> };
@@ -181,17 +185,31 @@ export default function NewServer() {
         backup: { everyHours: backups ? 24 : 0 },
         gameOptions: buildGameOptions(),
         pregen: worldStep && chunky && radius ? { radius } : undefined,
+        start: importFile ? false : true,
       });
+      if (importFile) {
+        setBusyPhase("importing");
+        const fd = new FormData();
+        fd.append("file", importFile, importFile.name);
+        const res = await fetch(`/api/servers/${r.server.id}/import`, {
+          method: "POST",
+          credentials: "same-origin",
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new ApiError(data.error ?? "internal", data.params ?? {}, res.status);
+        await post(`/api/servers/${r.server.id}/start`).catch(() => {});
+      }
       if (r.pregenError) {
         toast(t("chunky.installFailed", { reason: t(`errors.${r.pregenError.error}`, { ...r.pregenError.params, defaultValue: r.pregenError.error }) }), true);
       }
       if (r.startError) {
         toast(t("newServer.createdNotStarted", { reason: t(`errors.${r.startError.error}`, r.startError.params) }), true);
       } else {
-        toast(t("newServer.created"));
+        toast(importFile ? t("newServer.imported") : t("newServer.created"));
       }
       const { id, status, stage, downloadProgress } = r.server;
-      nav(`/servers/${id}/console`, { state: { activity: { status, stage, downloadProgress } } });
+      nav(`/servers/${id}/console`, { state: { activity: { status: importFile ? "starting" : status, stage, downloadProgress } } });
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -209,10 +227,14 @@ export default function NewServer() {
     <div className="stack-sm" ref={feedback}>
       <div className="row" role="status">
         <LoaderCircle className="spin" size={17} />
-        <strong>{t("newServer.creating")}</strong>
-        <span className="muted">{t(worldStep && chunky ? "newServer.preparingWorld" : "newServer.preparing")}</span>
+        <strong>{busyPhase === "importing" ? t("newServer.importing") : t("newServer.creating")}</strong>
+        <span className="muted">
+          {busyPhase === "importing"
+            ? t("newServer.importingHint")
+            : t(worldStep && chunky ? "newServer.preparingWorld" : "newServer.preparing")}
+        </span>
       </div>
-      <ProgressBar label={t("newServer.creating")} />
+      <ProgressBar label={busyPhase === "importing" ? t("newServer.importing") : t("newServer.creating")} />
     </div>
   ) : error && <div ref={feedback} role="alert" className="notice error">{error}</div>;
 
@@ -472,6 +494,47 @@ export default function NewServer() {
               </label>
             </div>
           )}
+
+          <div className="field">
+            {t("newServer.importLabel")}
+            <input
+              ref={importRef}
+              type="file"
+              accept=".zip,.tar.gz,.tgz"
+              hidden
+              onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+            />
+            {importFile ? (
+              <div className="item">
+                <div className="noicon" style={{ display: "grid", placeItems: "center" }}>
+                  <FileArchive size={18} />
+                </div>
+                <div className="grow stack-sm" style={{ gap: 2 }}>
+                  <strong className="mono">{importFile.name}</strong>
+                  <span className="hint num">{formatBytes(importFile.size)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn small stone"
+                  onClick={() => {
+                    setImportFile(null);
+                    if (importRef.current) importRef.current.value = "";
+                  }}
+                >
+                  <X size={14} />
+                  {t("common.remove")}
+                </button>
+              </div>
+            ) : (
+              <div className="row">
+                <button type="button" className="btn stone" onClick={() => importRef.current?.click()}>
+                  <Upload size={15} />
+                  {t("newServer.importPick")}
+                </button>
+                <span className="hint">{t("newServer.importHint")}</span>
+              </div>
+            )}
+          </div>
 
           <div className="row">
             <button type="button" className="btn stone" onClick={() => setStep(1)}>

@@ -88,3 +88,55 @@ export async function extractTarGz(file: string, dest: string) {
   await fsp.mkdir(dest, { recursive: true });
   await untar({ file, cwd: dest, strip: 1 });
 }
+
+/**
+ * Unpack a user-uploaded zip archive into `dest`. If every entry lives inside a
+ * single top-level directory (e.g. `my-server/server.properties`), strip that wrapper
+ * folder automatically so files land directly in `dest`.
+ */
+export async function extractZipSmart(file: string, dest: string) {
+  const fh = await fsp.open(file, "r");
+  let stripFirst = false;
+  try {
+    const entries = await zipEntries(fh);
+    const tops = new Set<string>();
+    let hasRootFile = false;
+    for (const e of entries) {
+      const norm = e.name.replace(/\\/g, "/").replace(/^\/+/, "");
+      if (!norm || norm.startsWith("__MACOSX/")) continue;
+      const parts = norm.split("/");
+      if (parts.length === 1 && !norm.endsWith("/")) {
+        hasRootFile = true;
+        break;
+      }
+      tops.add(parts[0]);
+    }
+    stripFirst = !hasRootFile && tops.size === 1;
+  } finally {
+    await fh.close();
+  }
+  await extractZip(file, dest, stripFirst);
+}
+
+/** Unpack a user-uploaded `.tar.gz` / `.tgz` archive into `dest`, auto-stripping a single wrapper folder. */
+export async function extractTarGzSmart(file: string, dest: string) {
+  const { t: listTar } = await import("tar");
+  const tops = new Set<string>();
+  let hasRootFile = false;
+  await listTar({
+    file,
+    onReadEntry: (entry) => {
+      const norm = entry.path.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+      if (!norm || norm === ".") return;
+      const parts = norm.split("/");
+      if (parts.length === 1 && entry.type !== "Directory") {
+        hasRootFile = true;
+      } else {
+        tops.add(parts[0]);
+      }
+    },
+  });
+  const strip = !hasRootFile && tops.size === 1 ? 1 : 0;
+  await fsp.mkdir(dest, { recursive: true });
+  await untar({ file, cwd: dest, strip });
+}

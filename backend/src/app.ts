@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import fsp from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
@@ -8,10 +10,12 @@ import fastifyStatic from "@fastify/static";
 import * as tar from "tar";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyRequest } from "fastify";
+import * as addons from "./addons.js";
 import { Auth } from "./auth.js";
 import { Backups, backupEntries } from "./backups.js";
 import { IS_WINDOWS, VERSION } from "./config.js";
 import { DockerManager } from "./docker.js";
+import { extractTarGzSmart, extractZip, extractZipSmart } from "./native/archive.js";
 import { downloadTo } from "./native/download.js";
 import { NativeRuntime } from "./native/runtime.js";
 import type { Runtime } from "./runtime.js";
@@ -203,6 +207,30 @@ export async function buildApp(deps: AppDeps = {}) {
     const { server, startError, pregenError } = await servers.create(req.body ?? ({} as never));
     const err = (e?: HttpError) => (e ? { error: e.code, params: e.params ?? {} } : undefined);
     return { server: servers.view(server), startError: err(startError), pregenError: err(pregenError) };
+  });
+
+  app.post<IdParams>("/api/servers/:id/import", async (req) => {
+    const s = servers.get(req.params.id);
+    if (await runtime.isRunning(s.id)) throw new HttpError(409, "server_running");
+    const part = await req.file();
+    if (!part) throw new HttpError(400, "bad_request");
+    const lower = part.filename.toLowerCase();
+    const isZip = lower.endsWith(".zip");
+    const isTar = lower.endsWith(".tar.gz") || lower.endsWith(".tgz");
+    if (!isZip && !isTar) throw new HttpError(400, "invalid_archive");
+
+    const tmp = path.join(os.tmpdir(), `zimamc-import-${s.id}-${Date.now()}${isZip ? ".zip" : ".tar.gz"}`);
+    const dest = files.serverDir(s.id);
+    await files.ensureDir(dest);
+    try {
+      await pipeline(part.file, fs.createWriteStream(tmp));
+      if (isZip) await extractZipSmart(tmp, dest);
+      else await extractTarGzSmart(tmp, dest);
+      await files.chownForServer(dest);
+    } finally {
+      await fsp.rm(tmp, { force: true });
+    }
+    return { ok: true };
   });
 
   app.get<IdParams>("/api/servers/:id", async (req) => ({ server: servers.view(servers.get(req.params.id)) }));
@@ -413,6 +441,118 @@ export async function buildApp(deps: AppDeps = {}) {
     return { updated: updates.length, restartNeeded: updates.length > 0 && (await runtime.isRunning(s.id)) };
   });
 
+  app.post<IdParams & { Body: { url: string; fileName?: string } }>("/api/servers/:id/projects/url", async (req) => {
+    const s = servers.get(req.params.id);
+    const kind = contentKind(s.type);
+    if (!kind) throw new HttpError(400, "no_plugins_for_vanilla");
+    let parsed: URL;
+    try {
+      parsed = new URL(String(req.body?.url ?? "").trim());
+    } catch {
+      throw new HttpError(400, "invalid_url");
+    }
+    if (parsed.protocol !== "https:") throw new HttpError(400, "invalid_url");
+    const dir = path.join(files.serverDir(s.id), kind.dir);
+    await files.ensureDir(dir);
+    const guessed = path.basename(parsed.pathname) || "plugin.jar";
+    const base = path.basename(String(req.body?.fileName ?? guessed).trim() || guessed).replace(/[^A-Za-z0-9._-]/g, "_");
+    const fileName = base.toLowerCase().endsWith(".jar") ? base : `${base}.jar`;
+    const dest = files.safeJoin(dir, fileName);
+    await downloadTo(parsed.toString(), dest);
+    await files.chownForServer(dest);
+    await servers.syncServicePorts(s.id).catch(() => false);
+    return { fileName, restartNeeded: await runtime.isRunning(s.id) };
+  });
+
+  app.post<IdParams>("/api/servers/:id/projects/upload", async (req) => {
+    const s = servers.get(req.params.id);
+    const kind = contentKind(s.type);
+    if (!kind) throw new HttpError(400, "no_plugins_for_vanilla");
+    const dir = path.join(files.serverDir(s.id), kind.dir);
+    await files.ensureDir(dir);
+    let count = 0;
+    for await (const part of req.files()) {
+      const base = path.basename(part.filename);
+      if (!base.toLowerCase().endsWith(".jar")) throw new HttpError(400, "invalid_addon_file");
+      const dest = files.safeJoin(dir, base);
+      await pipeline(part.file, fs.createWriteStream(dest));
+      await files.chownForServer(dest);
+      count++;
+    }
+    await servers.syncServicePorts(s.id).catch(() => false);
+    return { uploaded: count, restartNeeded: await runtime.isRunning(s.id) };
+  });
+
+  // ---- Unified game addons (Pumpkin, Valheim, Terraria TShock, Factorio) ----
+
+  app.get<IdParams>("/api/servers/:id/addons", async (req) => {
+    const s = servers.get(req.params.id);
+    const spec = addons.addonSpec(s.type);
+    if (!spec) throw new HttpError(400, "bad_request");
+    return { spec, installed: await addons.listInstalledAddons(s) };
+  });
+
+  app.get<IdParams & { Querystring: { q?: string } }>("/api/servers/:id/addons/search", async (req) => {
+    const s = servers.get(req.params.id);
+    if (!addons.addonSpec(s.type)) throw new HttpError(400, "bad_request");
+    return { items: await addons.searchAddons(s, String(req.query.q ?? "").slice(0, 100)) };
+  });
+
+  app.post<IdParams & { Body: { url?: string; repo?: string; fileName?: string } }>("/api/servers/:id/addons/install", async (req) => {
+    const s = servers.get(req.params.id);
+    const spec = addons.addonSpec(s.type);
+    if (!spec) throw new HttpError(400, "bad_request");
+    let url = String(req.body?.url ?? "").trim();
+    let fileName = req.body?.fileName ? String(req.body.fileName).trim() : undefined;
+    if (!url && req.body?.repo) {
+      const resolved = await addons.resolveGitHubAsset(String(req.body.repo).trim(), spec.extensions[0]);
+      url = resolved.url;
+      fileName = fileName || resolved.fileName;
+    }
+    if (!url) throw new HttpError(400, "invalid_url");
+    const installed = await addons.installAddonFromUrl(s, url, fileName);
+    return { fileName: installed, restartNeeded: await runtime.isRunning(s.id) };
+  });
+
+  app.post<IdParams>("/api/servers/:id/addons/upload", async (req) => {
+    const s = servers.get(req.params.id);
+    const spec = addons.addonSpec(s.type);
+    if (!spec) throw new HttpError(400, "bad_request");
+    const dir = addons.addonsDir(s);
+    await files.ensureDir(dir);
+    let count = 0;
+    for await (const part of req.files()) {
+      const base = path.basename(part.filename);
+      if (!spec.extensions.some((ext) => base.toLowerCase().endsWith(ext))) {
+        throw new HttpError(400, "invalid_addon_file");
+      }
+      if (s.type === "VALHEIM" && base.toLowerCase().endsWith(".zip")) {
+        const tmp = path.join(os.tmpdir(), `zimamc-upload-${Date.now()}-${count}.zip`);
+        try {
+          await pipeline(part.file, fs.createWriteStream(tmp));
+          const targetDir = files.safeJoin(dir, base.replace(/\.zip$/i, "").replace(/[^A-Za-z0-9._-]/g, "_"));
+          await files.ensureDir(targetDir);
+          await extractZip(tmp, targetDir, false);
+          await files.chownForServer(targetDir);
+        } finally {
+          await fsp.rm(tmp, { force: true });
+        }
+      } else {
+        const dest = files.safeJoin(dir, base);
+        await pipeline(part.file, fs.createWriteStream(dest));
+        await files.chownForServer(dest);
+      }
+      count++;
+    }
+    return { uploaded: count, restartNeeded: await runtime.isRunning(s.id) };
+  });
+
+  app.delete<IdParams & { Querystring: { file: string } }>("/api/servers/:id/addons", async (req) => {
+    const s = servers.get(req.params.id);
+    await addons.removeInstalledAddon(s, String(req.query.file ?? ""));
+    return { ok: true, restartNeeded: await runtime.isRunning(s.id) };
+  });
+
   // ---- Pumpkin (Rust) WASM plugins ----
 
   const pumpkinPluginsDir = (id: string) => {
@@ -545,6 +685,19 @@ export async function buildApp(deps: AppDeps = {}) {
     if (fs.statSync(p).isDirectory()) throw new HttpError(400, "is_directory");
     reply.header("Content-Disposition", `attachment; filename="${path.basename(p).replace(/"/g, "")}"`);
     return reply.type("application/octet-stream").send(fs.createReadStream(p));
+  });
+
+  app.get<IdParams & { Querystring: { path?: string } }>("/api/servers/:id/files/download-all", async (req, reply) => {
+    const s = servers.get(req.params.id);
+    const rel = String(req.query.path ?? "").trim();
+    const dir = files.safeJoin(files.serverDir(s.id), rel);
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new HttpError(404, "not_found");
+    const entries = await fsp.readdir(dir);
+    if (entries.length === 0) throw new HttpError(400, "empty_folder");
+    const label = (rel ? path.basename(dir) : s.name).replace(/[^A-Za-z0-9._-]/g, "_") || "server";
+    reply.header("Content-Disposition", `attachment; filename="${label}.tar.gz"`);
+    const body = tar.c({ gzip: true, cwd: dir, portable: true }, entries) as unknown as NodeJS.ReadableStream;
+    return reply.type("application/gzip").send(body);
   });
 
   // ---- Backups ----

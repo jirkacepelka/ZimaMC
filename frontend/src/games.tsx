@@ -17,10 +17,10 @@ export const GAMES: {
   defaultPlayers: number;
 }[] = [
   { id: "minecraft", defaultType: "PAPER", protocol: "tcp", defaultPort: 25565, nativeReady: true, defaultPlayers: 10 },
-  { id: "valheim", defaultType: "VALHEIM", protocol: "udp", defaultPort: 2456, nativeReady: false, defaultPlayers: 10 },
+  { id: "valheim", defaultType: "VALHEIM", protocol: "udp", defaultPort: 2456, nativeReady: true, defaultPlayers: 10 },
   { id: "factorio", defaultType: "FACTORIO", protocol: "udp", defaultPort: 34197, nativeReady: false, defaultPlayers: 16 },
-  { id: "palworld", defaultType: "PALWORLD", protocol: "udp", defaultPort: 8211, nativeReady: false, defaultPlayers: 16 },
-  { id: "terraria", defaultType: "TERRARIA", protocol: "tcp", defaultPort: 7777, nativeReady: false, defaultPlayers: 16 },
+  { id: "palworld", defaultType: "PALWORLD", protocol: "udp", defaultPort: 8211, nativeReady: true, defaultPlayers: 16 },
+  { id: "terraria", defaultType: "TERRARIA", protocol: "tcp", defaultPort: 7777, nativeReady: true, defaultPlayers: 16 },
 ];
 
 export const ACCENTS = [

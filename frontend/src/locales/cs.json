@@ -298,7 +298,13 @@
     "backupsOn": "Každý den (doporučeno)",
     "backupsOnText": "Uchová posledních 7 dní. Místo navíc zaberou jen změny.",
     "backupsOff": "Bez záloh",
-    "backupsOffText": "Zapnout je můžeš později, nebo zálohovat ručně."
+    "backupsOffText": "Zapnout je můžeš později, nebo zálohovat ručně.",
+    "importLabel": "Importovat existující server (volitelné)",
+    "importPick": "Nahrát archiv (.zip / .tar.gz)",
+    "importHint": "Nahraj zazipovaný svět nebo celou složku serveru pro snadný přenos.",
+    "importing": "Importuji soubory serveru…",
+    "importingHint": "Nahrávám a rozbaluji archiv. U větších světů to může chvilku trvat.",
+    "imported": "Server je naimportovaný a právě se spouští."
   },
   "tabs": {
     "label": "Části serveru",
@@ -521,6 +527,8 @@
   "files": {
     "location": "Umístění",
     "newFolder": "Nová složka",
+    "downloadAll": "Stáhnout vše (.tar.gz)",
+    "downloadFolder": "Stáhnout složku (.tar.gz)",
     "upload": "Nahrát soubory",
     "uploading": "Nahrávám…",
     "uploaded_one": "Nahrán {{count}} soubor.",
@@ -735,7 +743,11 @@
     "java_download_failed": "Javu se nepodařilo stáhnout. Zkontroluj připojení k internetu.",
     "docker_required_for_game": "Hra {{game}} vyžaduje ke spuštění Docker (ZimaOS nebo Docker Desktop na Windows).",
     "invalid_wasm_plugin": "Pluginy pro Pumpkin musí být soubory .wasm.",
-    "invalid_url": "Zadej platnou https:// adresu souboru .wasm."
+    "invalid_url": "Zadej platnou https:// adresu.",
+    "invalid_addon_file": "Nepodporovaný typ souboru pro tento server.",
+    "invalid_archive": "Nahraj archiv .zip, .tar.gz nebo .tgz.",
+    "empty_folder": "Tahle složka je prázdná.",
+    "server_running": "Nejdřív server vypni."
   },
   "activity": {
     "label": "Průběh akce serveru",
@@ -778,6 +790,20 @@
     "installedTitle": "Nainstalované .wasm pluginy",
     "none": "Zatím tu nejsou žádné .wasm pluginy. Nahraj soubor výše nebo projdi Pumpkin Market.",
     "uploaded": "Plugin nahrán."
+  },
+  "addons": {
+    "directTitle": "Instalovat z odkazu nebo souboru",
+    "directHint": "Nahraj soubory ({{exts}}) přímo nebo vlož HTTPS odkaz. Soubory se uloží do {{dir}}/.",
+    "uploadFile": "Nahrát ({{exts}})",
+    "urlLabel": "Přímý HTTPS odkaz",
+    "urlPlaceholder": "https://example.com/mod-nebo-plugin",
+    "installUrl": "Instalovat z URL",
+    "uploaded": "Nahráno.",
+    "folder": "Složka",
+    "sourceLabel": "Zdroj: {{source}}",
+    "openPage": "Otevřít stránku",
+    "valheimBepinexWarn": "Podpora modů BepInEx je u tohoto serveru vypnutá. Zapni ji v Nastavení, aby Valheim mody načetl.",
+    "factorioHint": "Factorio Mod Portal vyžaduje ke stažení účet Factorio — otevři stránku modu, stáhni jeho .zip a nahraj ho výše."
   },
   "details": {
     "about": "Popis",

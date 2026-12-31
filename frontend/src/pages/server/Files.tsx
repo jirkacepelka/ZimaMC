@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -107,6 +108,12 @@ export default function Files({ server }: ServerTabProps) {
             ))}
           </nav>
           <div className="spacer" />
+          {entries && entries.length > 0 && (
+            <a className="btn small stone" href={`${base}/download-all?path=${encodeURIComponent(path)}`}>
+              <Download size={14} />
+              {path ? t("files.downloadFolder") : t("files.downloadAll")}
+            </a>
+          )}
           <button className="btn small stone" onClick={() => setNewFolder("")}>
             {t("files.newFolder")}
           </button>
