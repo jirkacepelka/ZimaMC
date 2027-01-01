@@ -1,86 +1,103 @@
-# ZimaMC
+<p align="center">
+  <img src="docs/hero.jpg" alt="ZimaMC — Self-hosted Game Server Manager" width="100%" />
+</p>
 
-**Your own Minecraft server in a few clicks, for ZimaOS and Windows.**
+<h1 align="center">
+  <img src="docs/icon.png" alt="" width="34" align="absmiddle" /> ZimaMC
+</h1>
 
-ZimaMC is a web app for [ZimaOS](https://www.zimaspace.com/) (and CasaOS), and a regular Windows app, that lets anyone create and run Minecraft Java servers without touching a terminal. The simple path is three steps: name, game, size. Everything else is behind **Expert mode**.
+<p align="center">
+  <strong>Self-hosted game server manager for ZimaOS, Docker, and Windows — in a few clicks.</strong><br/>
+  Powered by a <strong>~6 MB RAM Rust backend</strong> on Docker/ZimaOS and a clean modern UI.
+</p>
 
-![Dashboard](docs/screenshot-dashboard.png)
+<p align="center">
+  <a href="https://github.com/jirkacepelka/ZimaMC/releases/latest">
+    <img src="https://img.shields.io/github/v/release/jirkacepelka/ZimaMC?style=flat-square&color=16a34a" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/jirkacepelka/ZimaMC/pkgs/container/zimamc">
+    <img src="https://img.shields.io/badge/docker-ghcr.io%2Fjirkacepelka%2Fzimamc-blue?style=flat-square" alt="Docker Image" />
+  </a>
+  <img src="https://img.shields.io/badge/backend-Rust%20(~6%20MB%20RAM)-dea584?style=flat-square" alt="Rust Backend" />
+  <img src="https://img.shields.io/badge/license-MIT-zinc?style=flat-square" alt="MIT License" />
+</p>
 
-## Features
+---
 
-- **One-click servers**: Paper and Folia (plugins), Vanilla, Fabric and Forge (mods). Several servers at once.
-- **Performance limits**: every server gets its own memory and CPU limit, and you set a global limit that no single server can exceed, so Minecraft never takes over the whole machine. The limits of running servers may add up to more than the global limit, since servers rarely use everything at once.
-- **Any disk**: choose where each server lives (other drives on ZimaOS, other drive letters on Windows, or any folder), move a server later, and keep backups on a different disk.
-- **World pre-generation with [Chunky](https://modrinth.com/plugin/chunky)**: the wizard offers it for plugin and mod servers and estimates disk space and time from a quick, silent benchmark of your machine. Progress, pause and cancel are on the server's overview, and the console cheat sheet lists Chunky's commands.
-- **Plugins and mods from [Modrinth](https://modrinth.com)**: search, install with dependencies, update and remove. Only versions compatible with your server are shown.
-- **Let friends join**, in three levels:
-  1. Your public address, with automatic router port opening (UPnP / NAT-PMP) and a connection test.
-  2. **Your own domain via Cloudflare**: a prefilled token link, then ZimaMC creates the A and SRV records and keeps them updated when your home IP changes (dynamic DNS).
-  3. **A playit.gg tunnel** for connections behind CGNAT, where ports can't be opened. You approve the machine once and ZimaMC creates the tunnel.
-- **Console** with live log, commands and a cheat sheet of everyday commands, plus the ones your plugins and mods add.
-- **Plugin and mod settings**: one click opens their config files in the built-in editor.
-- **Players**: whitelist, operators, bans and kicks.
-- **Backups**: on or off, scheduled or by hand, with retention, restore and download. Incremental by default: unchanged files are shared between backups (hardlinks), so a big pre-generated world takes its space once. Full `.tar.gz` backups are one click away.
-- **File manager**: browse, edit, upload and download.
-- **Multilingual** (English and Czech so far). Adding a language means adding one JSON file, see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Supported Games
+
+| Game | Engines / Variants | Platforms | Mods & Plugins |
+| :--- | :--- | :--- | :--- |
+| **Minecraft Java** | Paper, Folia, Vanilla, Fabric, Forge, **Pumpkin (Rust)** | ZimaOS / Docker + Windows Native | Modrinth browser, GitHub, URL & `.jar` / `.wasm` upload |
+| **Minecraft Bedrock** | Official Bedrock Dedicated Server (`19132/udp`) | ZimaOS / Docker | Built-in + **1-click GeyserMC Crossplay** on Java servers |
+| **Valheim** | Dedicated + Crossplay + BepInEx | ZimaOS / Docker + Windows Native | Thunderstore live browser, URL & `.zip` / `.dll` upload |
+| **Vintage Story** | Dedicated (`42420/tcp+udp`) | ZimaOS / Docker | File manager & server import |
+| **Factorio** | Headless (`34197/udp`) | ZimaOS / Docker | Factorio Mod Portal browser, URL & `.zip` upload |
+| **Palworld** | Multithreaded Dedicated (`8211/udp`) | ZimaOS / Docker + Windows Native | File manager & server import |
+| **Terraria** | TShock (`7777/tcp`) | ZimaOS / Docker + Windows Native | GitHub TShock browser, URL & `.dll` upload |
+
+### Highlights
+- **Ultra-lightweight Rust backend** (~15 MB Alpine Docker image, ~6–10 MB RAM, frontend pre-compressed in RAM with 0 disk I/O) — prioritized over game servers so the UI stays fast even under heavy load.
+- **Auto-sleep & wake-on-connect**: Automatically sleeps empty Minecraft servers to free RAM and wakes them the moment a player connects.
+- **Smart Crash Analyzer**: Reads recent logs on crash and explains the cause (OOM, port conflict, wrong Java, missing mod dependency) in plain language.
+- **Let friends join**: Auto UPnP port forwarding, **Cloudflare DDNS** (A + SRV records), or **playit.gg** zero-router tunnel for CGNAT.
+- **Backups, Files & Migration**: Incremental/full backups, scheduled nightly restarts, 1-click **Download all (`.tar.gz`)**, and **Import existing server** (`.zip` / `.tar.gz`) directly in the New Server wizard.
+- **4 themes** (Zinc, Minecraft Classic, Rose & Stone, Noir & Orange) with Light/Dark/System mode and English + Czech UI.
+
+---
 
 ## Install on Windows
 
-1. Download `ZimaMC-Setup-….exe` from the [latest release](https://github.com/jirkacepelka/ZimaMC/releases/latest) and run it. Windows may warn about an unknown app (the installer is not code-signed yet): choose **More info → Run anyway**.
-2. ZimaMC opens in its own window. Choose a password and create your first server.
+No Docker, no Java, no terminal required:
 
-That's all: no Docker, no terminal. ZimaMC downloads Java and the server software by itself and runs each server as a normal process. Closing the window keeps ZimaMC running in the tray next to the clock; **Quit** in the tray menu saves and stops the servers. ZimaMC starts with Windows (turn it off in the tray menu), updates itself from GitHub releases, and the tray menu can also reset a forgotten password. Your PC must stay on and awake for friends to join. Data lives in `%APPDATA%\ZimaMC`. When Windows Firewall asks about Java the first time a server starts, allow it, or players on other devices can't join.
+1. Download **`ZimaMC-Setup-1.0.0.exe`** from the [**Latest Release**](https://github.com/jirkacepelka/ZimaMC/releases/latest) and run it.
+   *(If Windows SmartScreen warns about an unsigned app, click **More info → Run anyway**.)*
+2. Choose a password and create your first server — ZimaMC automatically downloads Java / SteamCMD / server files and runs in the system tray.
 
-## Install on ZimaOS
+---
 
-1. Open the **App Store** in ZimaOS and click **+** → **Install a customized app**.
-2. Choose **Import**, paste the contents of [`docker-compose.yml`](docker-compose.yml) and install.
-3. Open ZimaMC from the dashboard (port **8765**), choose a password and a performance limit, and create your first server.
+## Install on ZimaOS / Docker
 
-Already installed an older version? Import the new `docker-compose.yml` once more (your data stays): it now also mounts `/DATA` and `/media`, so you can put servers on other drives.
+1. In **ZimaOS**, open **App Store → `+` (Custom Install) → Import**.
+2. Paste the YAML below and click **Install** — then open `http://<your-zimaos-ip>:8765`.
 
-The app needs access to `/var/run/docker.sock` so it can start the Minecraft servers as separate containers ([`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server)). All data lives in `/DATA/AppData/zimamc`.
-
-**Forgot the password?** In the app's settings in ZimaOS, add the environment variable `RESET_PASSWORD=true` and restart the app. Then remove the variable again.
-
-## How it works
-
+```yaml
+name: zimamc
+services:
+  zimamc:
+    image: ghcr.io/jirkacepelka/zimamc:latest
+    container_name: zimamc
+    restart: unless-stopped
+    network_mode: host
+    cpu_shares: 2048
+    oom_score_adj: -200
+    mem_reservation: 32m
+    environment:
+      PORT: "8765"
+      DATA_DIR: /DATA/AppData/zimamc
+      TZ: Europe/Prague
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+      - type: bind
+        source: /DATA
+        target: /DATA
+      - type: bind
+        source: /media
+        target: /media
+        bind:
+          propagation: rslave
 ```
-ZimaOS (Docker)
- ├─ zimamc              web UI + API (host network, port 8765)
- │    └─ /var/run/docker.sock, /DATA/AppData/zimamc
- ├─ zimamc-srv-<id>     one container per Minecraft server, with --memory / --cpus limits
- └─ zimamc-playit       optional playit.gg agent
-```
 
-- `backend/`: Node.js + TypeScript (Fastify, dockerode). The state is stored in `zimamc.json` in the data folder.
-- `frontend/`: React + Vite. Translations are in `frontend/src/locales/*.json`.
+> **Good to know:**
+> - **Data & disks:** All settings and default servers live in `/DATA/AppData/zimamc`. Mounting `/DATA` and `/media` lets you store servers or backups on any drive connected to ZimaOS.
+> - **Docker socket:** `/var/run/docker.sock` is required so ZimaMC can create and manage each game server as its own isolated container with memory/CPU limits.
+> - **Forgot password?** Set `RESET_PASSWORD=true` in the container's environment variables, restart ZimaMC, set a new password, and remove the variable.
+> - **Plain Docker Compose:** Save the YAML above as `docker-compose.yml` and run `docker compose up -d` (replace `/DATA` with your local path if not on ZimaOS).
 
-## Development
-
-```bash
-npm install
-npm run dev          # backend on :8765, frontend on :5173 (proxies /api)
-npm test             # backend tests
-npm run typecheck
-npm run build        # production build
-npm run build:desktop  # Windows installer in desktop/release/ (run on Windows)
-npm start --prefix desktop  # the desktop app from source (after npm run build)
-```
-
-Docker must be running locally, unless you set `ZIMAMC_RUNTIME=native` to run servers as plain Java processes like the desktop app does. By default data goes to `./data`; set `DATA_DIR` to change it.
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `PORT` | `8765` | Web UI port |
-| `DATA_DIR` | `./data` | Where servers, backups and settings are stored |
-| `HOST_DATA_DIR` | `DATA_DIR` | The same folder as the Docker host sees it (only needed if the paths differ) |
-| `MC_IMAGE` | `itzg/minecraft-server` | Image used for servers |
-| `HOST` | `0.0.0.0` (`127.0.0.1` on Windows) | Address the web UI listens on |
-| `ZIMAMC_RUNTIME` | `docker` (`native` on Windows) | `native` runs servers without Docker, downloading Java and the server jar itself |
-| `STORAGE_ROOTS` | – | Extra folders (comma-separated) to offer as disks |
-| `RESET_PASSWORD` | – | `true` removes the password on start (or start with `--reset-password`) |
+---
 
 ## License
 
-MIT. Minecraft is a trademark of Mojang Synergies AB. ZimaMC is not affiliated with Mojang or Microsoft.
+MIT. Minecraft is a trademark of Mojang Synergies AB. ZimaMC is an independent open-source project and is not affiliated with Mojang, Microsoft, or any game publisher.

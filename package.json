@@ -1,6 +1,6 @@
 {
   "name": "zimamc",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "private": true,
   "description": "The simplest way to run Minecraft servers on ZimaOS and Windows",
   "license": "MIT",

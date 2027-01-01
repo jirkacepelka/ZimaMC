@@ -1,3 +1,14 @@
+## ZimaMC 1.0.0
+
+**First Stable Release — Multi-Game Server Manager for ZimaOS, Docker & Windows**
+
+- **Ultra-lightweight Rust backend for ZimaOS / Docker**: Single ~6 MB native binary in a ~15 MB Alpine image using ~6–10 MB RAM, with pre-gzipped in-RAM frontend serving (zero disk I/O for the UI) and priority over game containers (`cpu_shares: 2048`, `oom_score_adj: -200`).
+- **7 Supported Games**: Minecraft Java (Paper, Folia, Vanilla, Fabric, Forge, **Pumpkin Rust**), **Minecraft Bedrock**, **Valheim**, **Vintage Story**, **Factorio**, **Palworld**, and **Terraria (TShock)**.
+- **Unified Mods & Plugins**: Live browsers (Modrinth, Thunderstore, GitHub, Factorio Mod Portal) + direct HTTPS URL install and file upload.
+- **Automation & Crossplay**: Optional **Auto-sleep & wake-on-connect**, configurable **Scheduled nightly restarts**, **1-click Bedrock Crossplay (GeyserMC + Floodgate)**, and **Smart Crash Analyzer**.
+- **Files, Backups & Migration**: Full/incremental backups, 1-click **Download all (`.tar.gz`)**, and **Import existing server (`.zip` / `.tar.gz`)** in the New Server wizard.
+- **Polished UI**: 4 themes (Zinc, Minecraft Classic, Rose & Stone, Noir & Orange), original ZimaMC grass-block logo, modern shadcn/ui alerts & collapsible panels, live Host/Servers RAM & CPU gauges, and English + Czech translations.
+
 ## ZimaMC 0.14.0
 
 **Automation, Crossplay & Smart Diagnostics**

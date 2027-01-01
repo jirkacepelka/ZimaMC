@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 
-export const VERSION = "0.14.0";
+export const VERSION = "1.0.0";
 export const IS_WINDOWS = process.platform === "win32";
 
 /**
