@@ -130,7 +130,7 @@ describe("API", () => {
     const r = await req("POST", "/api/servers", { name: "X", type: "PAPER", version: "1.21.8", port: list[0].port, start: false });
     expect(r.json().error).toBe("port_in_use");
     expect((await req("POST", "/api/servers", { name: "", type: "PAPER" })).json().error).toBe("name_required");
-    expect((await req("POST", "/api/servers", { name: "Y", type: "BEDROCK" })).json().error).toBe("invalid_type");
+    expect((await req("POST", "/api/servers", { name: "Y", type: "NOT_A_GAME" })).json().error).toBe("invalid_type");
   });
 
   it("edits files inside the server folder only", async () => {
