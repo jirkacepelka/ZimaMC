@@ -234,6 +234,7 @@
     "diskShort": "Disk used",
     "searchShort": "Search servers…",
     "hostMemory": "Host RAM",
+    "serversMemory": "Servers RAM",
     "zimamcMemory": "ZimaMC UI",
     "highLoadWarn": "High host load (RAM {{ram}} %). ZimaMC stays prioritized over game servers.",
     "highLoadCrit": "Critical host RAM ({{ram}} %). Consider stopping a server to prevent freezes."

@@ -45,7 +45,7 @@ function SystemUsage({ system }: { system: SystemInfo }) {
       )}
       <div className="stack-sm" title={t("dashboard.reserved", { mem: formatMB(usage.reserved.memoryMB) })}>
         <div className="sys-row">
-          <MemoryStick size={16} /> RAM
+          <MemoryStick size={16} /> {t("dashboard.serversMemory")}
           <span className="num">{formatMB(usage.used.memoryMB)} <span className="muted">/ {formatMB(memory)}</span></span>
         </div>
         <Meter label={t("dashboard.memory")} value={usage.used.memoryMB} max={memory} reserve={usage.reserved.memoryMB} />

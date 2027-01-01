@@ -234,6 +234,7 @@
     "diskShort": "Disk",
     "searchShort": "Hledat servery…",
     "hostMemory": "RAM hostitele",
+    "serversMemory": "RAM serverů",
     "zimamcMemory": "ZimaMC UI",
     "highLoadWarn": "Vysoké zatížení systému (RAM {{ram}} %). ZimaMC má přednost před herními servery.",
     "highLoadCrit": "Kriticky málo RAM ({{ram}} %). Zvaž vypnutí některého serveru, aby systém nezamrzl."
