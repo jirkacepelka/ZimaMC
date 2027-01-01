@@ -1,8 +1,8 @@
-import { Download, LoaderCircle } from "lucide-react";
+import { Download, Gamepad2, LoaderCircle, Moon, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { del, formatMB, get, patch, type Properties, type Server } from "../../api";
+import { del, formatMB, get, patch, post, type Properties, type Server } from "../../api";
 import { PortsEditor } from "../../components/PortsEditor";
 import { StoragePanel } from "../../components/StoragePanel";
 import { ACCENTS, isJavaMinecraft, isMinecraft, minMemoryForType } from "../../games";
@@ -31,6 +31,12 @@ export default function Settings({ server, reload, updating, onUpdateImage }: Se
   const [versions, setVersions] = useState<string[]>([]);
   const [versionError, setVersionError] = useState(false);
   const [autoStart, setAutoStart] = useState(server.autoStart);
+  const [sleepEnabled, setSleepEnabled] = useState(Boolean(server.autoSleep?.enabled));
+  const [sleepMinutes, setSleepMinutes] = useState(server.autoSleep?.idleMinutes ?? 20);
+  const [restartEnabled, setRestartEnabled] = useState(Boolean(server.autoRestart?.enabled));
+  const [restartHour, setRestartHour] = useState(server.autoRestart?.hour ?? 4);
+  const [restartEmpty, setRestartEmpty] = useState(server.autoRestart?.onlyWhenEmpty ?? true);
+  const [crossplayBusy, setCrossplayBusy] = useState(false);
   const [jvmFlags, setJvmFlags] = useState(server.advanced.jvmFlags ?? "");
   const [javaTag, setJavaTag] = useState(server.advanced.javaImageTag ?? "");
   const [extraEnv, setExtraEnv] = useState(
@@ -43,6 +49,7 @@ export default function Settings({ server, reload, updating, onUpdateImage }: Se
 
   const mc = isMinecraft(server.type);
   const javaMc = isJavaMinecraft(server.type);
+  const canCrossplay = server.type === "PAPER" || server.type === "FOLIA" || server.type === "FABRIC";
 
   useEffect(() => {
     if (!mc) return;
@@ -78,6 +85,8 @@ export default function Settings({ server, reload, updating, onUpdateImage }: Se
         port: Number(port),
         version,
         autoStart,
+        autoSleep: mc ? { enabled: sleepEnabled, idleMinutes: Math.max(5, Math.min(1440, sleepMinutes)) } : undefined,
+        autoRestart: { enabled: restartEnabled, hour: restartHour, onlyWhenEmpty: restartEmpty },
         advanced: { jvmFlags, javaImageTag: javaTag, extraEnv: env },
       }),
     );
@@ -278,6 +287,86 @@ export default function Settings({ server, reload, updating, onUpdateImage }: Se
           <input id="set-cpu" type="range" min={0.5} max={Math.max(maxCpu, cpus)} step={0.5} value={cpus} onChange={(e) => setCpus(Number(e.target.value))} />
         </label>
         <p className="hint">{t("settings.performanceHint")}</p>
+      </div>
+
+      {canCrossplay && (
+        <div className="panel row image-update">
+          <div className="stack-sm">
+            <h2 className="row" style={{ gap: 8 }}><Gamepad2 size={17} />{t("settings.crossplayTitle")}</h2>
+            <p className="muted">{t("settings.crossplayHint")}</p>
+          </div>
+          <button
+            type="button"
+            className={server.crossplay ? "btn stone" : "btn"}
+            disabled={busy || crossplayBusy}
+            onClick={async () => {
+              setCrossplayBusy(true);
+              const r = await run(() =>
+                server.crossplay
+                  ? del<{ ok: boolean; restartNeeded: boolean }>(`/api/servers/${server.id}/crossplay`)
+                  : post<{ ok: boolean; restartNeeded: boolean }>(`/api/servers/${server.id}/crossplay`),
+              );
+              setCrossplayBusy(false);
+              if (r) {
+                toast(r.restartNeeded ? t("settings.savedRestart") : t("common.saved"));
+                await reload();
+              }
+            }}
+          >
+            {crossplayBusy && <LoaderCircle className="spin" size={15} />}
+            {t(server.crossplay ? "settings.crossplayDisable" : "settings.crossplayEnable")}
+          </button>
+        </div>
+      )}
+
+      <div className="panel stack">
+        <h2>{t("settings.automationTitle")}</h2>
+        {mc && (
+          <div className="stack-sm">
+            <label className="check">
+              <input type="checkbox" checked={sleepEnabled} onChange={(e) => setSleepEnabled(e.target.checked)} />
+              <Moon size={15} /> {t("settings.autoSleep")}
+            </label>
+            <p className="hint">{t("settings.autoSleepHint")}</p>
+            {sleepEnabled && (
+              <label className="field" style={{ maxWidth: 220 }}>
+                {t("settings.autoSleepMinutes")}
+                <input
+                  type="number"
+                  min={5}
+                  max={1440}
+                  value={sleepMinutes}
+                  onChange={(e) => setSleepMinutes(Number(e.target.value) || 20)}
+                />
+              </label>
+            )}
+          </div>
+        )}
+        <div className="stack-sm">
+          <label className="check">
+            <input type="checkbox" checked={restartEnabled} onChange={(e) => setRestartEnabled(e.target.checked)} />
+            <RotateCw size={15} /> {t("settings.autoRestart")}
+          </label>
+          <p className="hint">{t("settings.autoRestartHint")}</p>
+          {restartEnabled && (
+            <div className="grid2">
+              <label className="field">
+                {t("settings.autoRestartHour")}
+                <select value={restartHour} onChange={(e) => setRestartHour(Number(e.target.value))}>
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <option key={h} value={h}>
+                      {String(h).padStart(2, "0")}:00
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="check" style={{ alignSelf: "end", paddingBottom: 10 }}>
+                <input type="checkbox" checked={restartEmpty} onChange={(e) => setRestartEmpty(e.target.checked)} />
+                {t("settings.autoRestartEmpty")}
+              </label>
+            </div>
+          )}
+        </div>
       </div>
 
       <StoragePanel server={server} reload={reload} />

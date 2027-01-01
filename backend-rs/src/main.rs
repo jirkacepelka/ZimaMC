@@ -3,6 +3,7 @@ mod app;
 mod auth;
 mod backups;
 mod config;
+mod crash;
 mod docker;
 mod error;
 mod files;
@@ -10,12 +11,13 @@ mod games;
 mod modrinth;
 mod network;
 mod resources;
+mod sleep;
 mod storage;
 mod store;
 mod versions;
 
 use std::{net::SocketAddr, time::Duration};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Local, Timelike, Utc};
 use tokio::net::TcpListener;
 
 use crate::{
@@ -145,6 +147,103 @@ async fn main() {
                         )
                         .await;
                 }
+            }
+        }
+    });
+
+    // 6. Auto-sleep idle Minecraft servers & hold wake-on-connect TCP listener
+    let st_sleep = state.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            let servers = st_sleep.store.read().servers;
+            for s in servers {
+                let Some(sl) = &s.auto_sleep else { continue };
+                if !sl.enabled || sl.idle_minutes == 0 {
+                    continue;
+                }
+                if !matches!(
+                    s.server_type,
+                    crate::store::ServerType::Paper
+                        | crate::store::ServerType::Folia
+                        | crate::store::ServerType::Vanilla
+                        | crate::store::ServerType::Fabric
+                        | crate::store::ServerType::Forge
+                        | crate::store::ServerType::Pumpkin
+                ) {
+                    continue;
+                }
+                let live = st_sleep.live.read().unwrap().get(&s.id).cloned();
+                let Some(l) = live else { continue };
+                if l.status != "online" || l.players_online > 0 {
+                    continue;
+                }
+                let idle_secs = st_sleep
+                    .last_active
+                    .read()
+                    .unwrap()
+                    .get(&s.id)
+                    .map(|t| t.elapsed().as_secs())
+                    .unwrap_or(0);
+                if idle_secs >= (sl.idle_minutes as u64) * 60 {
+                    let _ = st_sleep.docker.stop(&s.id).await;
+                    let st_wake = st_sleep.clone();
+                    let s_wake = s.clone();
+                    let motd = if s.properties.motd.is_empty() { s.name.clone() } else { s.properties.motd.clone() };
+                    st_sleep.sleep.start_listener(
+                        s.id.clone(),
+                        s.port,
+                        motd,
+                        s.version.clone(),
+                        move || {
+                            let st2 = st_wake.clone();
+                            let s2 = s_wake.clone();
+                            tokio::spawn(async move {
+                                st2.sleep.stop_listener(&s2.id);
+                                st2.docker.stage.write().unwrap().insert(s2.id.clone(), "preparing".into());
+                                let _ = st2.docker.start(&s2, false).await;
+                            });
+                        },
+                    );
+                }
+            }
+        }
+    });
+
+    // 7. Scheduled nightly restarts (optional per server, configurable hour & onlyWhenEmpty)
+    let st_rest = state.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            let now = Local::now();
+            let cur_hour = now.hour() as u8;
+            let today = now.format("%Y-%m-%d").to_string();
+            let servers = st_rest.store.read().servers;
+            for s in servers {
+                let Some(ar) = &s.auto_restart else { continue };
+                if !ar.enabled || ar.hour != cur_hour {
+                    continue;
+                }
+                if ar.last_at.as_deref() == Some(today.as_str()) {
+                    continue;
+                }
+                let live = st_rest.live.read().unwrap().get(&s.id).cloned();
+                let Some(l) = live else { continue };
+                if l.status != "online" || (ar.only_when_empty && l.players_online > 0) {
+                    continue;
+                }
+                let today_clone = today.clone();
+                let _ = st_rest.store.update_server(&s.id, |x| {
+                    if let Some(a) = &mut x.auto_restart {
+                        a.last_at = Some(today_clone);
+                    }
+                });
+                let st2 = st_rest.clone();
+                let s2 = s.clone();
+                tokio::spawn(async move {
+                    let _ = st2.docker.stop(&s2.id).await;
+                    let _ = st2.docker.start(&s2, false).await;
+                });
             }
         }
     });

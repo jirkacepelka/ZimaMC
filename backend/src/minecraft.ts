@@ -8,10 +8,12 @@ export const SERVER_TYPES: ServerType[] = [
   "VANILLA",
   "FABRIC",
   "FORGE",
+  "BEDROCK",
   "VALHEIM",
   "FACTORIO",
   "PALWORLD",
   "TERRARIA",
+  "VINTAGESTORY",
 ];
 
 /** Plugins go to plugins/, mods to mods/. Vanilla has neither. */

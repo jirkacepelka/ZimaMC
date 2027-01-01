@@ -69,6 +69,7 @@
   },
   "status": {
     "offline": "Offline",
+    "sleeping": "Sleeping",
     "downloading": "Downloading",
     "starting": "Starting",
     "online": "Online",
@@ -131,6 +132,14 @@
     "TERRARIA": {
       "name": "TShock",
       "text": "Classic Terraria server with TShock management on TCP 7777."
+    },
+    "BEDROCK": {
+      "name": "Bedrock",
+      "text": "Official Minecraft Bedrock Dedicated Server for mobile, consoles, and Windows on UDP 19132."
+    },
+    "VINTAGESTORY": {
+      "name": "Dedicated",
+      "text": "Vintage Story survival server on TCP/UDP 42420."
     }
   },
   "games": {
@@ -140,11 +149,23 @@
       "placeholder": "Survival with friends",
       "joinHint": "Add this address in Minecraft Multiplayer."
     },
+    "bedrock": {
+      "name": "Minecraft Bedrock",
+      "text": "Play from phones, tablets, Xbox, PlayStation, Switch, and Windows.",
+      "placeholder": "Bedrock survival",
+      "joinHint": "In Minecraft Bedrock, open Servers → Add Server and enter this host and port (UDP 19132)."
+    },
     "valheim": {
       "name": "Valheim",
       "text": "Viking co-op survival. Supports Crossplay and BepInEx mods.",
       "placeholder": "Midgard with friends",
       "joinHint": "In Valheim, open Join Game → Add Server, enter this address (UDP) and your server password."
+    },
+    "vintagestory": {
+      "name": "Vintage Story",
+      "text": "Deep homesteading & wilderness voxel survival. Runs great on Linux/Docker.",
+      "placeholder": "Autumn Homestead",
+      "joinHint": "In Vintage Story, open Multiplayer → Add New Server and enter this address (TCP/UDP 42420)."
     },
     "factorio": {
       "name": "Factorio",
@@ -655,7 +676,19 @@
     "deleteText": "The server, its worlds and its backups will be deleted. This can't be undone.",
     "deleteConfirm": "Delete forever",
     "keepFiles": "Keep the world and backup files on disk",
-    "propertiesHint": "More server options are in server.properties on the Files tab. Fields ZimaMC manages (port, MOTD, players…) are overwritten on start."
+    "propertiesHint": "More server options are in server.properties on the Files tab. Fields ZimaMC manages (port, MOTD, players…) are overwritten on start.",
+    "crossplayTitle": "Bedrock Crossplay (GeyserMC + Floodgate)",
+    "crossplayHint": "Let players on phones, consoles, and Windows Bedrock join this Java server on UDP port 19132.",
+    "crossplayEnable": "Enable Crossplay",
+    "crossplayDisable": "Disable Crossplay",
+    "automationTitle": "Automation & Power saving",
+    "autoSleep": "Auto-sleep when empty (wake on connect)",
+    "autoSleepHint": "Stops the server to save RAM after no players are online, and wakes it automatically when someone connects.",
+    "autoSleepMinutes": "Idle minutes before sleep",
+    "autoRestart": "Scheduled daily restart",
+    "autoRestartHint": "Keeps modded servers fresh and prevents memory leaks.",
+    "autoRestartHour": "Restart time",
+    "autoRestartEmpty": "Only restart when 0 players are online"
   },
   "global": {
     "title": "Settings",
@@ -954,6 +987,12 @@
     "cancelText": "Land generated so far stays. You can start again later from the console."
   },
   "problems": {
-    "port_in_use": "Port {{port}} is used by another program, for example another Minecraft server or Docker Desktop running servers of an older ZimaMC. Close it, or choose another port in the server settings."
+    "port_in_use": "Port {{port}} is used by another program, for example another Minecraft server or Docker Desktop running servers of an older ZimaMC. Close it, or choose another port in the server settings.",
+    "crash_oom": "The server ran out of memory (OutOfMemoryError / OOM killed). Increase RAM in Settings and start it again.",
+    "crash_java_version": "Java version mismatch — try switching the Java image in Expert settings to match your Minecraft version.",
+    "crash_permission": "File permission denied in the server folder. Try restarting or checking folder ownership.",
+    "crash_eula": "Minecraft EULA was not accepted in eula.txt.",
+    "crash_missing_mod": "Missing required mod dependency: {{detail}}",
+    "crash_mod_conflict": "Mod conflict detected — check the console to see which mods are incompatible."
   }
 }

@@ -157,6 +157,10 @@ export default function NewServer() {
         return { password: serverPass.trim(), adminPassword: adminPass.trim() || "admin", community: isPublic };
       case "TERRARIA":
         return { worldName: safeWorld, worldSize, password: serverPass.trim() };
+      case "BEDROCK":
+        return { levelName: safeWorld, allowCheats: false };
+      case "VINTAGESTORY":
+        return { worldName: safeWorld, password: serverPass.trim() };
       default:
         return undefined;
     }
@@ -492,6 +496,21 @@ export default function NewServer() {
                 {t("gameOpts.serverPassword")}
                 <input value={serverPass} placeholder={t("gameOpts.optional")} onChange={(e) => setServerPass(e.target.value)} />
               </label>
+            </div>
+          )}
+
+          {(type === "BEDROCK" || type === "VINTAGESTORY") && (
+            <div className="grid2">
+              <label className="field">
+                {t("gameOpts.worldName")}
+                <input value={worldName} placeholder={type === "BEDROCK" ? "BedrockWorld" : "Homestead"} onChange={(e) => setWorldName(e.target.value)} />
+              </label>
+              {type === "VINTAGESTORY" && (
+                <label className="field">
+                  {t("gameOpts.serverPassword")}
+                  <input value={serverPass} placeholder={t("gameOpts.optional")} onChange={(e) => setServerPass(e.target.value)} />
+                </label>
+              )}
             </div>
           )}
 

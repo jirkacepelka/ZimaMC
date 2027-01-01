@@ -1,11 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { Box, Cog, MountainSnow, Sprout, Swords, Trees } from "lucide-react";
+import { Box, Cog, Flame, Gamepad2, MountainSnow, Sprout, Swords, Trees } from "lucide-react";
 import minecraft from "./art/minecraft.webp";
 import pumpkin from "./art/pumpkin.webp";
+import bedrock from "./art/bedrock.jpg";
 import valheim from "./art/valheim.webp";
 import factorio from "./art/factorio.webp";
 import palworld from "./art/palworld.webp";
 import terraria from "./art/terraria.webp";
+import vintagestory from "./art/vintagestory.jpg";
 import type { GameId, Server, ServerType } from "./api";
 
 export const GAMES: {
@@ -17,7 +19,9 @@ export const GAMES: {
   defaultPlayers: number;
 }[] = [
   { id: "minecraft", defaultType: "PAPER", protocol: "tcp", defaultPort: 25565, nativeReady: true, defaultPlayers: 10 },
+  { id: "bedrock", defaultType: "BEDROCK", protocol: "udp", defaultPort: 19132, nativeReady: false, defaultPlayers: 10 },
   { id: "valheim", defaultType: "VALHEIM", protocol: "udp", defaultPort: 2456, nativeReady: true, defaultPlayers: 10 },
+  { id: "vintagestory", defaultType: "VINTAGESTORY", protocol: "tcp", defaultPort: 42420, nativeReady: false, defaultPlayers: 16 },
   { id: "factorio", defaultType: "FACTORIO", protocol: "udp", defaultPort: 34197, nativeReady: false, defaultPlayers: 16 },
   { id: "palworld", defaultType: "PALWORLD", protocol: "udp", defaultPort: 8211, nativeReady: true, defaultPlayers: 16 },
   { id: "terraria", defaultType: "TERRARIA", protocol: "tcp", defaultPort: 7777, nativeReady: true, defaultPlayers: 16 },
@@ -38,6 +42,8 @@ export function accentColor(id?: string) {
 
 export function gameOf(type: ServerType): GameId {
   switch (type) {
+    case "BEDROCK":
+      return "bedrock";
     case "VALHEIM":
       return "valheim";
     case "FACTORIO":
@@ -46,6 +52,8 @@ export function gameOf(type: ServerType): GameId {
       return "palworld";
     case "TERRARIA":
       return "terraria";
+    case "VINTAGESTORY":
+      return "vintagestory";
     default:
       return "minecraft";
   }
@@ -68,6 +76,10 @@ export function sizesForType(type: ServerType): { small: number; medium: number;
       return { small: 6144, medium: 8192, large: 16384 };
     case "TERRARIA":
       return { small: 512, medium: 1024, large: 2048 };
+    case "BEDROCK":
+      return { small: 512, medium: 1024, large: 2048 };
+    case "VINTAGESTORY":
+      return { small: 1536, medium: 2048, large: 4096 };
     default:
       return { small: 2048, medium: 4096, large: 8192 };
   }
@@ -76,7 +88,10 @@ export function sizesForType(type: ServerType): { small: number; medium: number;
 export function minMemoryForType(type: ServerType) {
   switch (type) {
     case "PUMPKIN":
+    case "BEDROCK":
       return 256;
+    case "VINTAGESTORY":
+      return 1024;
     case "VALHEIM":
       return 2048;
     case "PALWORLD":
@@ -91,9 +106,11 @@ export function overheadForType(type: ServerType, memoryMB: number) {
     case "PUMPKIN":
       return memoryMB + 128;
     case "VALHEIM":
+    case "VINTAGESTORY":
       return memoryMB + 512;
     case "FACTORIO":
     case "TERRARIA":
+    case "BEDROCK":
       return memoryMB + 256;
     case "PALWORLD":
       return memoryMB + 1024;
@@ -105,7 +122,9 @@ export function overheadForType(type: ServerType, memoryMB: number) {
 const scenes = {
   minecraft: { image: minecraft, icon: Box },
   pumpkin: { image: pumpkin, icon: Sprout },
+  bedrock: { image: bedrock, icon: Gamepad2 },
   valheim: { image: valheim, icon: Swords },
+  vintagestory: { image: vintagestory, icon: Flame },
   factorio: { image: factorio, icon: Cog },
   palworld: { image: palworld, icon: MountainSnow },
   terraria: { image: terraria, icon: Trees },

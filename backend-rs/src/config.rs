@@ -23,6 +23,8 @@ pub struct Config {
     pub factorio_image: String,
     pub palworld_image: String,
     pub terraria_image: String,
+    pub bedrock_image: String,
+    pub vintagestory_image: String,
     pub playit_image: String,
     pub mc_uid: u32,
     pub mc_gid: u32,
@@ -96,6 +98,10 @@ impl Config {
                 .unwrap_or_else(|_| "thijsvanloef/palworld-server-docker:latest".into()),
             terraria_image: env::var("TERRARIA_IMAGE")
                 .unwrap_or_else(|_| "ryshe/terraria:latest".into()),
+            bedrock_image: env::var("BEDROCK_IMAGE")
+                .unwrap_or_else(|_| "itzg/minecraft-bedrock-server:latest".into()),
+            vintagestory_image: env::var("VINTAGESTORY_IMAGE")
+                .unwrap_or_else(|_| "devidian/vintagestory:latest".into()),
             playit_image: env::var("PLAYIT_IMAGE")
                 .unwrap_or_else(|_| "ghcr.io/playit-cloud/playit-agent:0.16".into()),
             mc_uid: env::var("MC_UID").ok().and_then(|s| s.parse().ok()).unwrap_or(1000),

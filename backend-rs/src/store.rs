@@ -17,10 +17,12 @@ pub enum ServerType {
     Vanilla,
     Fabric,
     Forge,
+    Bedrock,
     Valheim,
     Factorio,
     Palworld,
     Terraria,
+    Vintagestory,
 }
 
 impl ServerType {
@@ -32,10 +34,12 @@ impl ServerType {
             "VANILLA" => Some(Self::Vanilla),
             "FABRIC" => Some(Self::Fabric),
             "FORGE" => Some(Self::Forge),
+            "BEDROCK" => Some(Self::Bedrock),
             "VALHEIM" => Some(Self::Valheim),
             "FACTORIO" => Some(Self::Factorio),
             "PALWORLD" => Some(Self::Palworld),
             "TERRARIA" => Some(Self::Terraria),
+            "VINTAGESTORY" => Some(Self::Vintagestory),
             _ => None,
         }
     }
@@ -48,10 +52,12 @@ impl ServerType {
             Self::Vanilla => "VANILLA",
             Self::Fabric => "FABRIC",
             Self::Forge => "FORGE",
+            Self::Bedrock => "BEDROCK",
             Self::Valheim => "VALHEIM",
             Self::Factorio => "FACTORIO",
             Self::Palworld => "PALWORLD",
             Self::Terraria => "TERRARIA",
+            Self::Vintagestory => "VINTAGESTORY",
         }
     }
 }
@@ -172,6 +178,24 @@ pub struct PregenConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AutoSleepConfig {
+    pub enabled: bool,
+    pub idle_minutes: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoRestartConfig {
+    pub enabled: bool,
+    pub hour: u8,
+    #[serde(default = "default_true")]
+    pub only_when_empty: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerConfig {
     pub id: String,
     pub name: String,
@@ -206,6 +230,12 @@ pub struct ServerConfig {
     pub accent: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub game_options: Option<HashMap<String, Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_sleep: Option<AutoSleepConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_restart: Option<AutoRestartConfig>,
+    #[serde(default)]
+    pub crossplay: bool,
     pub created_at: String,
 }
 

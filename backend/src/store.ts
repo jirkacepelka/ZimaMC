@@ -3,7 +3,7 @@ import path from "node:path";
 import { STORE_FILE } from "./config.js";
 import { setBackupsBase, setServerBase } from "./paths.js";
 
-export type ServerType = "PAPER" | "FOLIA" | "PUMPKIN" | "VANILLA" | "FABRIC" | "FORGE" | "VALHEIM" | "FACTORIO" | "PALWORLD" | "TERRARIA";
+export type ServerType = "PAPER" | "FOLIA" | "PUMPKIN" | "VANILLA" | "FABRIC" | "FORGE" | "BEDROCK" | "VALHEIM" | "FACTORIO" | "PALWORLD" | "TERRARIA" | "VINTAGESTORY";
 export type ThemeId = "zimaos" | "minecraft" | "nordic" | "obsidian";
 export type ColorSchemePref = "system" | "light" | "dark";
 

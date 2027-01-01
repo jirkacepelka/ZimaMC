@@ -69,6 +69,7 @@
   },
   "status": {
     "offline": "Vypnuto",
+    "sleeping": "Uspáno",
     "downloading": "Stahuje se",
     "starting": "Spouští se",
     "online": "Běží",
@@ -131,6 +132,14 @@
     "TERRARIA": {
       "name": "TShock",
       "text": "Klasický Terraria server se správou TShock na TCP 7777."
+    },
+    "BEDROCK": {
+      "name": "Bedrock",
+      "text": "Oficiální Minecraft Bedrock server pro mobily, konzole a Windows na UDP 19132."
+    },
+    "VINTAGESTORY": {
+      "name": "Dedicated",
+      "text": "Dedikovaný Vintage Story survival server na TCP/UDP 42420."
     }
   },
   "games": {
@@ -140,11 +149,23 @@
       "placeholder": "Survival s kamarády",
       "joinHint": "Tuhle adresu zadej v Minecraftu v části Hra pro více hráčů."
     },
+    "bedrock": {
+      "name": "Minecraft Bedrock",
+      "text": "Hraní z mobilů, tabletů, Xboxu, PlayStationu, Switche i Windows.",
+      "placeholder": "Bedrock survival",
+      "joinHint": "V Minecraft Bedrock otevři Servery → Přidat server a zadej adresu a port (UDP 19132)."
+    },
     "valheim": {
       "name": "Valheim",
       "text": "Vikingský co-op survival. Podporuje Crossplay i mody přes BepInEx.",
       "placeholder": "Midgard s kamarády",
       "joinHint": "Ve Valheimu klikni na Join Game → Add Server, zadej tuhle adresu (UDP) a heslo serveru."
+    },
+    "vintagestory": {
+      "name": "Vintage Story",
+      "text": "Propracovaný voxel survival a řemesla v divočině. Skvěle běží v Dockeru.",
+      "placeholder": "Podzimní osada",
+      "joinHint": "Ve Vintage Story otevři Multiplayer → Přidat server a zadej tuto adresu (TCP/UDP 42420)."
     },
     "factorio": {
       "name": "Factorio",
@@ -655,7 +676,19 @@
     "deleteText": "Smaže se server, jeho světy i zálohy. Tohle nejde vrátit.",
     "deleteConfirm": "Smazat navždy",
     "keepFiles": "Nechat soubory světa a záloh na disku",
-    "propertiesHint": "Další nastavení serveru najdeš v souboru server.properties na kartě Soubory. Pole spravovaná ZimaMC (port, MOTD, hráči…) se při startu přepíšou."
+    "propertiesHint": "Další nastavení serveru najdeš v souboru server.properties na kartě Soubory. Pole spravovaná ZimaMC (port, MOTD, hráči…) se při startu přepíšou.",
+    "crossplayTitle": "Bedrock Crossplay (GeyserMC + Floodgate)",
+    "crossplayHint": "Umožní hráčům z mobilů, konzolí a Windows Bedrock připojit se na tento Java server přes UDP port 19132.",
+    "crossplayEnable": "Zapnout Crossplay",
+    "crossplayDisable": "Vypnout Crossplay",
+    "automationTitle": "Automatizace a úspora RAM",
+    "autoSleep": "Automatické uspání při nečinnosti (probuzení při připojení)",
+    "autoSleepHint": "Vypne prázdný server a uvolní RAM; jakmile se někdo zkusí připojit, ZimaMC ho samo probudí.",
+    "autoSleepMinutes": "Minut bez hráčů do uspání",
+    "autoRestart": "Plánovaný denní restart",
+    "autoRestartHint": "Udržuje modované servery svěží a brání postupnému bobtnání RAM.",
+    "autoRestartHour": "Čas restartu",
+    "autoRestartEmpty": "Restartovat jen když je online 0 hráčů"
   },
   "global": {
     "title": "Nastavení",
@@ -954,6 +987,12 @@
     "cancelText": "Dosud vygenerovaná krajina zůstane. Později ho můžeš znovu spustit z konzole."
   },
   "problems": {
-    "port_in_use": "Port {{port}} používá jiný program, třeba jiný Minecraft server nebo Docker Desktop se servery ze starší verze ZimaMC. Zavři ho, nebo změň port v Nastavení serveru."
+    "port_in_use": "Port {{port}} používá jiný program, třeba jiný Minecraft server nebo Docker Desktop se servery ze starší verze ZimaMC. Zavři ho, nebo změň port v Nastavení serveru.",
+    "crash_oom": "Serveru došla paměť RAM (OutOfMemoryError / OOM kill). Přidej mu RAM v Nastavení a spusť ho znovu.",
+    "crash_java_version": "Neshoda verze Javy — zkus v Pokročilém nastavení vybrat jinou verzi Javy pro tuto verzi Minecraftu.",
+    "crash_permission": "Chyba oprávnění souborů ve složce serveru. Zkus server restartovat nebo zkontrolovat práva složky.",
+    "crash_eula": "Nebyla odsouhlasena Minecraft EULA v souboru eula.txt.",
+    "crash_missing_mod": "Chybí vyžadovaná závislost modu: {{detail}}",
+    "crash_mod_conflict": "Zjištěn konflikt modů — podívej se do konzole, které mody se navzájem bijí."
   }
 }

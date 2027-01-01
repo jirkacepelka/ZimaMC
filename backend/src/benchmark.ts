@@ -80,6 +80,8 @@ const PER_CORE: Record<ServerType, number> = {
   FACTORIO: 12,
   PALWORLD: 12,
   TERRARIA: 12,
+  BEDROCK: 12,
+  VINTAGESTORY: 12,
 };
 
 /** A fully generated 1.18+ region (1024 chunks) is 10–12 MB, plus entities and points of interest. */

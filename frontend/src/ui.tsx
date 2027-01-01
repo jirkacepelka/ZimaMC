@@ -1,4 +1,4 @@
-import { Check, Copy, Layers, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Layers, SlidersHorizontal, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type ServerStatus, type SystemInfo } from "./api";
@@ -293,7 +293,11 @@ export function Expert({ title, children, open }: { title?: string; children: Re
   const { advanced } = useApp();
   return (
     <details className="expert" open={open ?? advanced}>
-      <summary>{title ?? t("common.expertSettings")}</summary>
+      <summary>
+        <SlidersHorizontal size={15} className="expert-icon" aria-hidden="true" />
+        <span>{title ?? t("common.expertSettings")}</span>
+        <ChevronDown size={16} className="expert-chevron" aria-hidden="true" />
+      </summary>
       <div>{children}</div>
     </details>
   );

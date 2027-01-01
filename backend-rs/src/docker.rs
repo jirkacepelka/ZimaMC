@@ -445,6 +445,39 @@ impl DockerRuntime {
         ))
     }
 
+    pub async fn recent_logs(&self, id: &str, tail: usize) -> String {
+        let Ok(d) = self.client() else { return String::new() };
+        let mut stream = d.logs(
+            &container_name(id),
+            Some(LogsOptions {
+                follow: false,
+                stdout: true,
+                stderr: true,
+                tail: tail.to_string(),
+                ..Default::default()
+            }),
+        );
+        let mut out = String::new();
+        while let Some(Ok(chunk)) = stream.next().await {
+            match chunk {
+                LogOutput::StdOut { message } | LogOutput::StdErr { message } => {
+                    out.push_str(&String::from_utf8_lossy(&message));
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    pub async fn exit_code(&self, id: &str) -> Option<i64> {
+        let d = self.client().ok()?;
+        d.inspect_container(&container_name(id), None)
+            .await
+            .ok()?
+            .state?
+            .exit_code
+    }
+
     pub async fn agent_running(&self) -> bool {
         let Ok(d) = self.client() else { return false };
         d.inspect_container(&playit_container_name(), None)

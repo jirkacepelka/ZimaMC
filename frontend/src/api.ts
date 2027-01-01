@@ -1,8 +1,8 @@
-export type ServerType = "PAPER" | "FOLIA" | "PUMPKIN" | "VANILLA" | "FABRIC" | "FORGE" | "VALHEIM" | "FACTORIO" | "PALWORLD" | "TERRARIA";
-export type GameId = "minecraft" | "valheim" | "factorio" | "palworld" | "terraria";
+export type ServerType = "PAPER" | "FOLIA" | "PUMPKIN" | "VANILLA" | "FABRIC" | "FORGE" | "BEDROCK" | "VALHEIM" | "FACTORIO" | "PALWORLD" | "TERRARIA" | "VINTAGESTORY";
+export type GameId = "minecraft" | "bedrock" | "valheim" | "factorio" | "palworld" | "terraria" | "vintagestory";
 export type ThemeId = "zimaos" | "minecraft" | "nordic" | "obsidian";
 export type ColorSchemePref = "system" | "light" | "dark";
-export type ServerStatus = "offline" | "downloading" | "starting" | "online" | "stopping" | "crashed";
+export type ServerStatus = "offline" | "sleeping" | "downloading" | "starting" | "online" | "stopping" | "crashed";
 export type ServerStage = "preparing" | "pulling" | "creating" | "starting" | "stopping";
 
 export interface Properties {
@@ -83,6 +83,9 @@ export interface Server {
   note?: string;
   accent?: string;
   gameOptions?: Record<string, string | number | boolean>;
+  autoSleep?: { enabled: boolean; idleMinutes: number };
+  autoRestart?: { enabled: boolean; hour: number; onlyWhenEmpty: boolean; lastAt?: string };
+  crossplay?: boolean;
 }
 
 export interface SystemInfo {

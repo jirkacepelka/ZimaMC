@@ -38,7 +38,12 @@ impl VersionCache {
 
     async fn loader_versions(&self, t: ServerType) -> ApiResult<Vec<String>> {
         match t {
-            ServerType::Valheim | ServerType::Factorio | ServerType::Palworld | ServerType::Terraria => {
+            ServerType::Bedrock
+            | ServerType::Valheim
+            | ServerType::Factorio
+            | ServerType::Palworld
+            | ServerType::Terraria
+            | ServerType::Vintagestory => {
                 Ok(vec!["latest".into()])
             }
             ServerType::Pumpkin => self.cached("pumpkin", || self.pumpkin_versions()).await,

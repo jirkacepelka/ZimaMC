@@ -32,6 +32,7 @@ use crate::{
     auth::Auth,
     backups::Backups,
     config::{Config, VERSION},
+    crash::{CrashProblem, analyze_crash},
     docker::{DockerRuntime, ServerStats},
     error::{ApiError, ApiResult},
     files::{
@@ -47,9 +48,11 @@ use crate::{
         assert_server_limits, container_memory_mb, default_limits, host_info, reserved,
         zimamc_memory_mb,
     },
+    sleep::SleepManager,
     storage::{browse, list_locations, prepare_base, space_of},
     store::{
-        AdvancedConfig, BackupConfig, Properties, ServerConfig, ServerType, Store,
+        AdvancedConfig, AutoRestartConfig, AutoSleepConfig, BackupConfig, ExtraPort, Properties,
+        ServerConfig, ServerType, Store,
     },
     versions::VersionCache,
 };
@@ -87,6 +90,9 @@ pub struct AppState {
     pub network: Arc<Network>,
     pub http: Client,
     pub live: RwLock<HashMap<String, LiveState>>,
+    pub problems: RwLock<HashMap<String, CrashProblem>>,
+    pub last_active: RwLock<HashMap<String, Instant>>,
+    pub sleep: Arc<SleepManager>,
     pub disk_cache: RwLock<Option<(Instant, u64)>>,
     pub disk_scanning: RwLock<bool>,
     pub static_cache: HashMap<String, StaticAsset>,
@@ -181,6 +187,9 @@ impl AppState {
             network,
             http,
             live: RwLock::new(HashMap::new()),
+            problems: RwLock::new(HashMap::new()),
+            last_active: RwLock::new(HashMap::new()),
+            sleep: Arc::new(SleepManager::new()),
             disk_cache: RwLock::new(None),
             disk_scanning: RwLock::new(false),
             static_cache,
@@ -208,9 +217,13 @@ impl AppState {
     pub async fn refresh_live(&self) {
         let servers = self.store.read().servers;
         for s in servers {
-            let status = tokio::time::timeout(Duration::from_secs(5), self.docker.status(&s.id))
-                .await
-                .unwrap_or_else(|_| "offline".into());
+            let status = if self.sleep.is_sleeping(&s.id) {
+                "sleeping".into()
+            } else {
+                tokio::time::timeout(Duration::from_secs(5), self.docker.status(&s.id))
+                    .await
+                    .unwrap_or_else(|_| "offline".into())
+            };
             let stats = if status == "online" || status == "starting" {
                 tokio::time::timeout(Duration::from_secs(5), self.docker.stats(&s.id))
                     .await
@@ -228,6 +241,28 @@ impl AppState {
                         names = ns;
                     }
                 }
+            }
+            if status == "online" {
+                self.problems.write().unwrap().remove(&s.id);
+                let mut la = self.last_active.write().unwrap();
+                if online > 0 || !la.contains_key(&s.id) {
+                    la.insert(s.id.clone(), Instant::now());
+                }
+            } else if status == "crashed" {
+                if !self.problems.read().unwrap().contains_key(&s.id) {
+                    let logs = tokio::time::timeout(Duration::from_secs(4), self.docker.recent_logs(&s.id, 80))
+                        .await
+                        .unwrap_or_default();
+                    let code = tokio::time::timeout(Duration::from_secs(3), self.docker.exit_code(&s.id))
+                        .await
+                        .ok()
+                        .flatten();
+                    if let Some(prob) = analyze_crash(&logs, code, s.port) {
+                        self.problems.write().unwrap().insert(s.id.clone(), prob);
+                    }
+                }
+            } else if status == "offline" || status == "sleeping" {
+                self.last_active.write().unwrap().remove(&s.id);
             }
             self.live.write().unwrap().insert(
                 s.id,
@@ -260,7 +295,8 @@ impl AppState {
         if let Some(p) = dl {
             obj.insert("downloadProgress".into(), json!(p));
         }
-        obj.insert("problem".into(), Value::Null);
+        let problem = self.problems.read().unwrap().get(&s.id).cloned();
+        obj.insert("problem".into(), json!(problem));
         obj.insert("stats".into(), json!(live.stats));
         obj.insert(
             "players".into(),
@@ -327,6 +363,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/servers/{id}/stop", post(stop_server))
         .route("/servers/{id}/restart", post(restart_server))
         .route("/servers/{id}/update-image", post(update_image))
+        .route("/servers/{id}/crossplay", post(enable_crossplay).delete(disable_crossplay))
         .route("/servers/{id}/kill", post(kill_server))
         .route("/servers/{id}/command", post(send_command))
         .route("/servers/{id}/console", get(ws_console))
@@ -716,6 +753,9 @@ async fn create_server(State(st): State<Arc<AppState>>, Json(body): Json<Value>)
         note: body["note"].as_str().filter(|s| !s.is_empty()).map(String::from),
         accent: body["accent"].as_str().filter(|s| !s.is_empty()).map(String::from),
         game_options: if gopts.is_empty() { None } else { Some(gopts) },
+        auto_sleep: None,
+        auto_restart: None,
+        crossplay: false,
         created_at: Utc::now().to_rfc3339(),
     };
 
@@ -804,6 +844,23 @@ async fn patch_server(
             }
             restart_needed = true;
         }
+        if let Some(sl) = b.get("autoSleep").and_then(|v| v.as_object()) {
+            let enabled = sl.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+            let idle_minutes = sl.get("idleMinutes").and_then(|v| v.as_u64()).unwrap_or(20).clamp(5, 1440) as u32;
+            s.auto_sleep = Some(AutoSleepConfig { enabled, idle_minutes });
+        }
+        if let Some(ar) = b.get("autoRestart").and_then(|v| v.as_object()) {
+            let enabled = ar.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+            let hour = ar.get("hour").and_then(|v| v.as_u64()).unwrap_or(4).min(23) as u8;
+            let only_when_empty = ar.get("onlyWhenEmpty").and_then(|v| v.as_bool()).unwrap_or(true);
+            let prev_last = s.auto_restart.as_ref().and_then(|x| x.last_at.clone());
+            s.auto_restart = Some(AutoRestartConfig {
+                enabled,
+                hour,
+                only_when_empty,
+                last_at: prev_last,
+            });
+        }
     })?;
     st.docker.set_cpus(&id, updated.cpus).await;
     Ok(Json(json!({
@@ -824,6 +881,9 @@ async fn delete_server(
     Query(q): Query<DeleteServerQuery>,
 ) -> ApiResult<Json<Value>> {
     let s = st.store.server(&id)?;
+    st.sleep.stop_listener(&id);
+    st.problems.write().unwrap().remove(&id);
+    st.last_active.write().unwrap().remove(&id);
     st.docker.stage.write().unwrap().remove(&id);
     st.docker.pulling.write().unwrap().remove(&id);
     st.docker.stopping.write().unwrap().remove(&id);
@@ -885,6 +945,8 @@ async fn import_server(
 
 async fn start_server(State(st): State<Arc<AppState>>, AxumPath(id): AxumPath<String>) -> ApiResult<Json<Value>> {
     let s = st.store.server(&id)?;
+    st.sleep.stop_listener(&id);
+    st.problems.write().unwrap().remove(&id);
     st.docker.stage.write().unwrap().insert(id.clone(), "preparing".into());
     st.live.write().unwrap().insert(id.clone(), LiveState { status: "starting".into(), ..Default::default() });
     let st_bg = st.clone();
@@ -896,11 +958,80 @@ async fn start_server(State(st): State<Arc<AppState>>, AxumPath(id): AxumPath<St
 
 async fn stop_server(State(st): State<Arc<AppState>>, AxumPath(id): AxumPath<String>) -> ApiResult<Json<Value>> {
     let _ = st.store.server(&id)?;
+    st.sleep.stop_listener(&id);
     let st_bg = st.clone();
     tokio::spawn(async move {
         let _ = st_bg.docker.stop(&id).await;
     });
     Ok(Json(json!({ "ok": true })))
+}
+
+async fn enable_crossplay(State(st): State<Arc<AppState>>, AxumPath(id): AxumPath<String>) -> ApiResult<Json<Value>> {
+    let s = st.store.server(&id)?;
+    let (dir_name, geyser_url, floodgate_url, geyser_file, floodgate_file) = match s.server_type {
+        ServerType::Paper | ServerType::Folia => (
+            "plugins",
+            "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot",
+            "https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot",
+            "Geyser-Spigot.jar",
+            "floodgate-spigot.jar",
+        ),
+        ServerType::Fabric => (
+            "mods",
+            "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/fabric",
+            "https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/fabric",
+            "Geyser-Fabric.jar",
+            "floodgate-fabric.jar",
+        ),
+        _ => return Err(ApiError::bad_request("bad_request")),
+    };
+    let dir = st.cfg.server_dir(&id, s.storage.as_deref()).join(dir_name);
+    fs::create_dir_all(&dir)?;
+    for (url, fname) in [(geyser_url, geyser_file), (floodgate_url, floodgate_file)] {
+        let bytes = st
+            .http
+            .get(url)
+            .header("User-Agent", "ZimaMC")
+            .send()
+            .await?
+            .error_for_status()
+            .map_err(|_| ApiError::bad_gateway("download_failed"))?
+            .bytes()
+            .await?;
+        let dest = safe_join(&dir, fname)?;
+        fs::write(&dest, &bytes)?;
+        chown_for_server(&dest, &st.cfg);
+    }
+    st.store.update_server(&id, |x| {
+        x.crossplay = true;
+        let ports = x.extra_ports.get_or_insert_with(Vec::new);
+        if !ports.iter().any(|p| p.service.as_deref() == Some("geyser")) {
+            ports.push(ExtraPort {
+                container_port: 19132,
+                host_port: 19132,
+                protocol: "udp".into(),
+                label: "Bedrock Crossplay (Geyser)".into(),
+                service: Some("geyser".into()),
+            });
+        }
+    })?;
+    Ok(Json(json!({ "ok": true, "restartNeeded": st.docker.is_running(&id).await })))
+}
+
+async fn disable_crossplay(State(st): State<Arc<AppState>>, AxumPath(id): AxumPath<String>) -> ApiResult<Json<Value>> {
+    let s = st.store.server(&id)?;
+    let dir_name = if s.server_type == ServerType::Fabric { "mods" } else { "plugins" };
+    let dir = st.cfg.server_dir(&id, s.storage.as_deref()).join(dir_name);
+    for f in ["Geyser-Spigot.jar", "floodgate-spigot.jar", "Geyser-Fabric.jar", "floodgate-fabric.jar"] {
+        let _ = fs::remove_file(dir.join(f));
+    }
+    st.store.update_server(&id, |x| {
+        x.crossplay = false;
+        if let Some(ports) = &mut x.extra_ports {
+            ports.retain(|p| p.service.as_deref() != Some("geyser"));
+        }
+    })?;
+    Ok(Json(json!({ "ok": true, "restartNeeded": st.docker.is_running(&id).await })))
 }
 
 async fn restart_server(State(st): State<Arc<AppState>>, AxumPath(id): AxumPath<String>) -> ApiResult<Json<Value>> {

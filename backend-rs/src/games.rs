@@ -40,10 +40,12 @@ impl GameMeta {
 
 pub fn game_of(t: ServerType) -> &'static str {
     match t {
+        ServerType::Bedrock => "bedrock",
         ServerType::Valheim => "valheim",
         ServerType::Factorio => "factorio",
         ServerType::Palworld => "palworld",
         ServerType::Terraria => "terraria",
+        ServerType::Vintagestory => "vintagestory",
         _ => "minecraft",
     }
 }
@@ -141,6 +143,32 @@ pub fn meta_for(t: ServerType) -> GameMeta {
             supports_players: false,
             overhead_kind: OverheadKind::Fixed(256),
         },
+        ServerType::Bedrock => GameMeta {
+            id: "bedrock",
+            default_port: 19132,
+            protocol: "udp",
+            port_span: 1,
+            default_memory_mb: 1024,
+            min_memory_mb: 256,
+            default_max_players: 10,
+            supports_native: false,
+            supports_rcon: false,
+            supports_players: false,
+            overhead_kind: OverheadKind::Fixed(256),
+        },
+        ServerType::Vintagestory => GameMeta {
+            id: "vintagestory",
+            default_port: 42420,
+            protocol: "tcp",
+            port_span: 1,
+            default_memory_mb: 2048,
+            min_memory_mb: 1024,
+            default_max_players: 16,
+            supports_native: false,
+            supports_rcon: false,
+            supports_players: false,
+            overhead_kind: OverheadKind::Fixed(512),
+        },
         _ => GameMeta {
             id: "minecraft",
             default_port: 25565,
@@ -188,6 +216,17 @@ pub fn default_game_options(t: ServerType, name: &str) -> HashMap<String, Value>
             m.insert("worldSize".into(), json!(2));
             m.insert("difficulty".into(), json!(0));
             m.insert("password".into(), json!(""));
+        }
+        ServerType::Bedrock => {
+            m.insert("levelName".into(), json!(safe));
+            m.insert("gamemode".into(), json!("survival"));
+            m.insert("difficulty".into(), json!("normal"));
+            m.insert("allowCheats".into(), json!(false));
+        }
+        ServerType::Vintagestory => {
+            m.insert("worldName".into(), json!(safe));
+            m.insert("password".into(), json!(""));
+            m.insert("public".into(), json!(false));
         }
         _ => {}
     }
@@ -437,6 +476,38 @@ pub fn docker_spec(s: &ServerConfig, cfg: &Config) -> DockerContainerSpec {
             add_port(7777, s.port, "tcp");
             stop_timeout = 60;
         }
+        ServerType::Bedrock => {
+            image = cfg.bedrock_image.clone();
+            env_map.insert("EULA".into(), "TRUE".into());
+            env_map.insert("SERVER_NAME".into(), s.name.clone());
+            env_map.insert("LEVEL_NAME".into(), opt_str(&opts, "levelName", "Bedrock level"));
+            env_map.insert("GAMEMODE".into(), opt_str(&opts, "gamemode", &s.properties.gamemode));
+            env_map.insert("DIFFICULTY".into(), opt_str(&opts, "difficulty", &s.properties.difficulty));
+            env_map.insert("MAX_PLAYERS".into(), s.properties.max_players.max(1).to_string());
+            env_map.insert("ONLINE_MODE".into(), s.properties.online_mode.to_string());
+            env_map.insert("ALLOW_CHEATS".into(), if opt_bool(&opts, "allowCheats", false) { "true" } else { "false" }.into());
+            env_map.insert("SERVER_PORT".into(), "19132".into());
+            env_map.entry("TZ".into()).or_insert_with(|| cfg.tz.clone());
+            binds.push(format!("{host_str}:/data"));
+            add_port(19132, s.port, "udp");
+            stop_timeout = 60;
+        }
+        ServerType::Vintagestory => {
+            image = cfg.vintagestory_image.clone();
+            env_map.insert("VS_DATA_PATH".into(), "/gamedata".into());
+            env_map.insert("VS_SERVER_NAME".into(), s.name.clone());
+            env_map.insert("VS_WORLD_NAME".into(), opt_str(&opts, "worldName", "world"));
+            env_map.insert("VS_MAX_CLIENTS".into(), s.properties.max_players.max(1).to_string());
+            let pass = opt_str(&opts, "password", "");
+            if !pass.is_empty() {
+                env_map.insert("VS_PASSWORD".into(), pass);
+            }
+            env_map.entry("TZ".into()).or_insert_with(|| cfg.tz.clone());
+            binds.push(format!("{host_str}:/gamedata"));
+            add_port(42420, s.port, "tcp");
+            add_port(42420, s.port, "udp");
+            stop_timeout = 60;
+        }
         _ => {
             let tag = s
                 .advanced
@@ -574,6 +645,9 @@ mod tests {
             note: None,
             accent: None,
             game_options: None,
+            auto_sleep: None,
+            auto_restart: None,
+            crossplay: false,
             created_at: "2026-01-01T00:00:00Z".into(),
         };
         let spec = docker_spec(&s, &cfg);
