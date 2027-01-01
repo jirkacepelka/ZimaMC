@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const VERSION: &str = "0.12.0";
+pub const VERSION: &str = "0.13.0";
 pub const CONTAINER_PREFIX: &str = "zimamc-";
 
 #[derive(Clone, Debug)]

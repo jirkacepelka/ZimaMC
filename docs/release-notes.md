@@ -1,3 +1,21 @@
+## ZimaMC 0.13.0
+
+**Rust Backend for ZimaOS / Docker (~15 MB image, ~10 MB RAM)**
+- Rewrote the Docker/ZimaOS backend in **Rust** (`axum` + `bollard` + `tokio`), replacing the Node.js container runtime with a single ~6 MB native binary on Alpine Linux.
+- 100% compatible with existing `zimamc.json`, passwords (`scrypt`), sessions, servers, Cloudflare DNS, Playit.gg tunnels, and UPnP.
+- **ZimaMC always stays prioritized over game servers**: game containers use `CpuShares: 512` & `OomScoreAdj: 300`, while ZimaMC reserves RAM (`mem_reservation: 32m`) and gets `cpu_shares: 2048` so the UI stays responsive even under heavy host load.
+
+**Live System Load Indicator & Faster Frontend**
+- Added **Host RAM (%)**, **ZimaMC UI RAM (MB)**, and automatic high/critical load warnings in the sidebar and dashboard, plus a proper connecting indicator instead of a blank screen.
+- Cut frontend CSS & font payload nearly in half and added immutable `Cache-Control` headers for `/assets/*`.
+
+**Unified Mods & Plugins, Native Multi-Game, File Downloads & Server Import**
+- **Native (no Docker) support** for **Valheim** (SteamCMD), **Palworld** (SteamCMD), and **Terraria (TShock)** alongside Minecraft Java and Pumpkin.
+- **Unified Mods & Plugins**: every moddable server (Paper, Folia, Fabric, Forge, Pumpkin, Valheim, Terraria, Factorio) now supports **both** a live searchable browser (Modrinth, Thunderstore, GitHub, Factorio Mod Portal) **and** direct HTTPS URL / file upload.
+- **Files → Download all (.tar.gz)**: download any folder or an entire server in one click.
+- **New Server → Import existing server**: upload a `.zip` or `.tar.gz` archive in the wizard to migrate an existing world or server.
+- Added sidebar **Request feature** & **Report bug** links with structured GitHub Issue templates.
+
 ## ZimaMC 0.12.0
 
 **New ZimaOS Native Design & Multiple Themes**
