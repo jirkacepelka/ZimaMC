@@ -1,3 +1,20 @@
+## ZimaMC 0.14.0
+
+**Automation, Crossplay & Smart Diagnostics**
+- **Auto-sleep & wake-on-connect (optional per server)**: Automatically stops empty Minecraft servers to free RAM, holds a tiny Rust TCP listener on the server port showing a "Sleeping" MOTD, and wakes the server as soon as a player connects.
+- **Scheduled daily restarts (optional & configurable)**: Pick a restart hour (00:00–23:00) and optionally restart only when 0 players are online.
+- **1-click Bedrock Crossplay (GeyserMC + Floodgate)**: Enable phone & console crossplay on Paper, Folia, and Fabric servers with a single click in Settings.
+- **Smart Crash Analyzer**: Automatically inspects recent logs & exit codes when a server crashes and explains why (OutOfMemoryError / OOM, port conflict, Java version mismatch, missing mod dependency, mod conflict, permissions, EULA).
+
+**New Games**
+- Added **Minecraft Bedrock Dedicated Server** (`itzg/minecraft-bedrock-server`, UDP 19132) and **Vintage Story** (`devidian/vintagestory`, TCP/UDP 42420) with custom pixel-art banners.
+
+**Performance, Reliability & UI Polish**
+- **In-RAM pre-gzipped frontend**: Rust serves all UI assets directly from RAM (0 disk I/O even under heavy NAS disk load, ~3× smaller transfer).
+- **Live container CPU % fix**: Accurate live CPU usage computed from fast `one_shot` Docker deltas.
+- **Delete starting/stuck servers**: The Delete button is always enabled even while a server is starting or downloading, and unhealthy containers report `crashed` instead of hanging.
+- **Modernized alerts & Expert panel**: Clean shadcn/ui tinted alerts and collapsible Expert settings card, original ZimaMC grass-block logo across all themes, and unified left-sidebar layout in Minecraft Classic.
+
 ## ZimaMC 0.13.0
 
 **Rust Backend for ZimaOS / Docker (~15 MB image, ~10 MB RAM)**
