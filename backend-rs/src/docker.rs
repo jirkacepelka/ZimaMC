@@ -55,6 +55,7 @@ pub struct DockerRuntime {
     pub pulling: RwLock<HashMap<String, u8>>,
     pub stage: RwLock<HashMap<String, String>>,
     pub stopping: RwLock<HashSet<String>>,
+    prev_cpu: RwLock<HashMap<String, (u64, u64)>>,
     info_cache: RwLock<Option<(Instant, Option<DockerInfo>)>>,
 }
 
@@ -67,6 +68,7 @@ impl DockerRuntime {
             pulling: RwLock::new(HashMap::new()),
             stage: RwLock::new(HashMap::new()),
             stopping: RwLock::new(HashSet::new()),
+            prev_cpu: RwLock::new(HashMap::new()),
             info_cache: RwLock::new(None),
         }
     }
@@ -364,14 +366,22 @@ impl DockerRuntime {
             }),
         );
         let st = stream.next().await?.ok()?;
-        let cpu_delta = st.cpu_stats.cpu_usage.total_usage.saturating_sub(st.precpu_stats.cpu_usage.total_usage) as f64;
-        let sys_delta = st
-            .cpu_stats
-            .system_cpu_usage
-            .unwrap_or(0)
-            .saturating_sub(st.precpu_stats.system_cpu_usage.unwrap_or(0)) as f64;
+        let cur_cpu = st.cpu_stats.cpu_usage.total_usage;
+        let cur_sys = st.cpu_stats.system_cpu_usage.unwrap_or(0);
+        // `one_shot: true` is instant (~2ms) but omits `precpu_stats`, so we compute
+        // the exact delta against the previous 4s sample ourselves.
+        let prev = {
+            let mut map = self.prev_cpu.write().unwrap();
+            map.insert(id.to_string(), (cur_cpu, cur_sys))
+        };
+        let (pre_cpu, pre_sys) = prev.unwrap_or((
+            st.precpu_stats.cpu_usage.total_usage,
+            st.precpu_stats.system_cpu_usage.unwrap_or(0),
+        ));
+        let cpu_delta = cur_cpu.saturating_sub(pre_cpu) as f64;
+        let sys_delta = cur_sys.saturating_sub(pre_sys) as f64;
         let ncpu = st.cpu_stats.online_cpus.unwrap_or(1) as f64;
-        let cpu_percent = if sys_delta > 0.0 {
+        let cpu_percent = if sys_delta > 0.0 && pre_sys > 0 {
             ((cpu_delta / sys_delta) * ncpu * 100.0 * 10.0).round() / 10.0
         } else {
             0.0
