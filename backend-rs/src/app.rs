@@ -89,6 +89,63 @@ pub struct AppState {
     pub live: RwLock<HashMap<String, LiveState>>,
     pub disk_cache: RwLock<Option<(Instant, u64)>>,
     pub disk_scanning: RwLock<bool>,
+    pub static_cache: HashMap<String, StaticAsset>,
+}
+
+#[derive(Clone)]
+pub struct StaticAsset {
+    pub mime: HeaderValue,
+    pub raw: bytes::Bytes,
+    pub gzip: Option<bytes::Bytes>,
+    pub immutable: bool,
+}
+
+fn load_static_cache(root: &std::path::Path) -> HashMap<String, StaticAsset> {
+    let mut map = HashMap::new();
+    fn walk(base: &std::path::Path, dir: &std::path::Path, map: &mut HashMap<String, StaticAsset>) {
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                walk(base, &p, map);
+            } else if p.is_file() {
+                let Ok(rel) = p.strip_prefix(base) else { continue };
+                let key = rel.to_string_lossy().replace('\\', "/");
+                let Ok(data) = fs::read(&p) else { continue };
+                let mime_str = mime_guess::from_path(&p).first_or_octet_stream();
+                let mime = HeaderValue::from_str(mime_str.as_ref())
+                    .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream"));
+                let compressible = mime_str.type_() == "text"
+                    || matches!(mime_str.subtype().as_str(), "javascript" | "json" | "svg" | "xml");
+                let gzip = if compressible && data.len() > 512 {
+                    use flate2::{Compression, write::GzEncoder};
+                    use std::io::Write;
+                    let mut enc = GzEncoder::new(Vec::new(), Compression::default());
+                    if enc.write_all(&data).is_ok() {
+                        enc.finish().ok().map(bytes::Bytes::from)
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let immutable = key.starts_with("assets/");
+                map.insert(
+                    key,
+                    StaticAsset {
+                        mime,
+                        raw: bytes::Bytes::from(data),
+                        gzip,
+                        immutable,
+                    },
+                );
+            }
+        }
+    }
+    if root.exists() {
+        walk(root, root, &mut map);
+    }
+    map
 }
 
 impl AppState {
@@ -110,6 +167,8 @@ impl AppState {
         let backups = Arc::new(Backups::new(cfg.clone(), store.clone()));
         let network = Arc::new(Network::new(http.clone()));
 
+        let static_cache = load_static_cache(&cfg.static_dir);
+
         Arc::new(Self {
             cfg,
             store,
@@ -124,6 +183,7 @@ impl AppState {
             live: RwLock::new(HashMap::new()),
             disk_cache: RwLock::new(None),
             disk_scanning: RwLock::new(false),
+            static_cache,
         })
     }
 
@@ -148,15 +208,20 @@ impl AppState {
     pub async fn refresh_live(&self) {
         let servers = self.store.read().servers;
         for s in servers {
-            let status = self.docker.status(&s.id).await;
+            let status = tokio::time::timeout(Duration::from_secs(5), self.docker.status(&s.id))
+                .await
+                .unwrap_or_else(|_| "offline".into());
             let stats = if status == "online" || status == "starting" {
-                self.docker.stats(&s.id).await
+                tokio::time::timeout(Duration::from_secs(5), self.docker.stats(&s.id))
+                    .await
+                    .ok()
+                    .flatten()
             } else {
                 None
             };
             let (mut online, mut max, mut names) = (0, s.properties.max_players, vec![]);
             if status == "online" && meta_for(s.server_type).supports_players {
-                if let Ok(out) = self.docker.rcon(&s.id, "list").await {
+                if let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(5), self.docker.rcon(&s.id, "list")).await {
                     if let Some((o, m, ns)) = parse_player_list(&out) {
                         online = o;
                         max = m;
@@ -341,7 +406,7 @@ async fn auth_middleware(
     next.run(req).await
 }
 
-// ---- Static frontend with immutable /assets/* cache ----
+// ---- Static frontend served 100% from RAM with pre-compressed gzip & immutable cache ----
 
 async fn serve_static(State(st): State<Arc<AppState>>, req: Request<Body>) -> Response {
     let uri_path = req.uri().path();
@@ -349,30 +414,47 @@ async fn serve_static(State(st): State<Arc<AppState>>, req: Request<Body>) -> Re
         return ApiError::not_found("not_found").into_response();
     }
     let rel = uri_path.trim_start_matches('/');
-    let candidate = if rel.is_empty() {
-        st.cfg.static_dir.join("index.html")
+    let asset = if rel.is_empty() {
+        st.static_cache.get("index.html")
     } else {
-        match safe_join(&st.cfg.static_dir, rel) {
-            Ok(p) if p.is_file() => p,
-            _ => st.cfg.static_dir.join("index.html"),
-        }
+        st.static_cache.get(rel).or_else(|| st.static_cache.get("index.html"))
     };
-    let Ok(bytes) = fs::read(&candidate) else {
+    let Some(asset) = asset else {
         return (StatusCode::NOT_FOUND, "Not found").into_response();
     };
-    let mime = mime_guess::from_path(&candidate).first_or_octet_stream();
-    let cache = if uri_path.starts_with("/assets/") {
+    let accepts_gzip = req
+        .headers()
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.contains("gzip"))
+        .unwrap_or(false);
+    let cache = if asset.immutable {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
     };
+    if accepts_gzip {
+        if let Some(gz) = &asset.gzip {
+            return (
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, asset.mime.clone()),
+                    (header::CONTENT_ENCODING, HeaderValue::from_static("gzip")),
+                    (header::VARY, HeaderValue::from_static("Accept-Encoding")),
+                    (header::CACHE_CONTROL, HeaderValue::from_static(cache)),
+                ],
+                gz.clone(),
+            )
+                .into_response();
+        }
+    }
     (
         StatusCode::OK,
         [
-            (header::CONTENT_TYPE, HeaderValue::from_str(mime.as_ref()).unwrap()),
+            (header::CONTENT_TYPE, asset.mime.clone()),
             (header::CACHE_CONTROL, HeaderValue::from_static(cache)),
         ],
-        bytes,
+        asset.raw.clone(),
     )
         .into_response()
 }
