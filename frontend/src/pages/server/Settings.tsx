@@ -352,7 +352,7 @@ export default function Settings({ server, reload, updating, onUpdateImage }: Se
       </Expert>
 
       <div className="row">
-        <button className="btn danger" disabled={busy || inTransition(server)} onClick={() => setDeleting(true)}>
+        <button className="btn danger" disabled={busy} onClick={() => setDeleting(true)}>
           {t("settings.delete")}
         </button>
         <div className="spacer" />

@@ -95,7 +95,7 @@ function ServerDetails({ id }: { id: string }) {
               <button className="btn danger" disabled={busy || server.status === "stopping" || server.status === "downloading"} onClick={() => perform(id, "stop")}>
                 <Square size={13} fill="currentColor" />{t("server.stop")}
               </button>
-              {advanced && server.status === "stopping" && (
+              {advanced && (server.status === "stopping" || server.status === "starting") && (
                 <button className="btn danger" disabled={busy} onClick={() => perform(id, "kill")}>
                   {t("server.kill")}
                 </button>

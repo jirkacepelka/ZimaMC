@@ -742,6 +742,10 @@ async fn delete_server(
     Query(q): Query<DeleteServerQuery>,
 ) -> ApiResult<Json<Value>> {
     let s = st.store.server(&id)?;
+    st.docker.stage.write().unwrap().remove(&id);
+    st.docker.pulling.write().unwrap().remove(&id);
+    st.docker.stopping.write().unwrap().remove(&id);
+    st.live.write().unwrap().remove(&id);
     let _ = st.docker.remove(&id).await;
     st.store.mutate(|d| d.servers.retain(|x| x.id != id));
     if q.delete_files.as_deref() != Some("false") {

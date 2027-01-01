@@ -172,8 +172,10 @@ impl DockerRuntime {
             }
             if let Some(h) = st.health {
                 if let Some(hs) = h.status {
-                    if hs != bollard::models::HealthStatusEnum::HEALTHY {
-                        return "starting".into();
+                    match hs {
+                        bollard::models::HealthStatusEnum::STARTING => return "starting".into(),
+                        bollard::models::HealthStatusEnum::UNHEALTHY => return "crashed".into(),
+                        _ => {}
                     }
                 }
             }
