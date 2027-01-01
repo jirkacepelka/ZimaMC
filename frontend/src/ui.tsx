@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, Layers, SlidersHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, Copy, SlidersHorizontal, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type ServerStatus, type SystemInfo } from "./api";
@@ -16,7 +16,9 @@ export const useApp = () => useContext(AppContext);
 export function Brand() {
   return (
     <span className="logo">
-      <span className="logo-mark"><Layers size={21} strokeWidth={2.2} aria-hidden="true" /></span>
+      <span className="logo-mark">
+        <img src="/icon.svg" alt="" width={28} height={28} draggable={false} />
+      </span>
       ZimaMC
     </span>
   );

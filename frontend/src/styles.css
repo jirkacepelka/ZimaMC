@@ -218,14 +218,20 @@ p { margin: 0; }
   letter-spacing: -0.045em;
 }
 .logo-mark {
-  width: 33px;
-  height: 33px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius);
   display: grid;
   place-items: center;
-  background: var(--accent);
-  color: var(--accent-fg);
+  overflow: hidden;
   box-shadow: var(--shadow-xs);
+  flex: none;
+}
+.logo-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
 }
 .nav-version {
   font: 11px var(--f-mono);
@@ -319,42 +325,13 @@ p { margin: 0; }
 .nav-select option { background: var(--panel); }
 .nav-footer-row .link { margin-left: auto; gap: 5px; font-size: 12px; white-space: nowrap; }
 
-/* Minecraft Classic reverts to classic top horizontal navbar + grass strip */
-:root[data-theme="minecraft"] .shell { display: block; }
-:root[data-theme="minecraft"] .shell-main { padding: 0; }
-:root[data-theme="minecraft"] .shell-canvas { border: 0; border-radius: 0; box-shadow: none; }
-:root[data-theme="minecraft"] .nav {
-  position: static;
-  height: auto;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 10px 16px;
-  gap: 20px;
+/* Minecraft Classic keeps the same modern sidebar layout + its signature grass strip & green accents */
+:root[data-theme="minecraft"] .tab.active {
+  background: color-mix(in srgb, var(--green) 16%, var(--sidebar-bg));
+  color: var(--fg);
+  border-left: 3px solid var(--green-hi);
 }
-:root[data-theme="minecraft"] .nav-brand { padding: 0; gap: 10px; }
-:root[data-theme="minecraft"] .nav-version { display: none; }
-:root[data-theme="minecraft"] .logo-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 0;
-  background: linear-gradient(#5c9e31 0 35%, #79553a 35%);
-  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.25);
-}
-:root[data-theme="minecraft"] .logo-mark svg { display: none; }
-:root[data-theme="minecraft"] .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-:root[data-theme="minecraft"] .tab { padding: 8px 12px; border-bottom: 3px solid transparent; }
-:root[data-theme="minecraft"] .tab svg { display: none; }
-:root[data-theme="minecraft"] .tab.active { background: none; color: var(--fg); border-color: var(--green-hi); }
-:root[data-theme="minecraft"] .sys-widget { display: none; }
-:root[data-theme="minecraft"] .nav-controls {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding-top: 0;
-  border-top: 0;
-}
-:root[data-theme="minecraft"] .nav-footer-row { gap: 14px; }
+:root[data-theme="minecraft"] .tab.active svg { color: var(--green-hi); }
 
 .grass {
   display: var(--grass-display);
@@ -746,7 +723,6 @@ details.expert > div { padding: 16px; display: grid; gap: 16px; }
 .signal { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--muted); }
 .signal.live { background: light-dark(#16a34a, #4ade80); }
 .usage { display: none; }
-:root[data-theme="minecraft"] .usage { display: block; }
 .usage summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted); }
 .usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px; margin-block: 10px; }
 .usage-card {
